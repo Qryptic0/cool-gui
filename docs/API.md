@@ -1,4 +1,4 @@
-# Cool GUI — API Reference (`v3.9`)
+# Cool GUI — API Reference (`v3.10`)
 
 Quick reference for `library.lua` and optional `addons/`. *(AI agents: read the shorter [`AI_CHEATSHEET.md`](AI_CHEATSHEET.md) instead to save tokens!)*
 
@@ -8,15 +8,15 @@ Quick reference for `library.lua` and optional `addons/`. *(AI agents: read the 
 -- Latest main (cache-busted)
 local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/main/library.lua?t=" .. os.time()))()
 
--- Pinned v3.9 release (never breaks when main updates)
-local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/refs/tags/v3.9/library.lua"))()
+-- Pinned v3.10 release (never breaks when main updates)
+local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/refs/tags/v3.10/library.lua"))()
 ```
 
 ---
 
 ## `CoolGUI` Module
 
-- `CoolGUI.Version` — Library version, e.g. `"v3.9"`.
+- `CoolGUI.Version` — Library version, e.g. `"v3.10"`.
 - `CoolGUI.Themes` — Table of the 5 dark theme presets.
 - `CoolGUI.ThemeNames` — `{ "obsidian", "void", "carbon", "midnight", "slate" }`, in the order the Settings dropdown shows them.
 - `CoolGUI.new(opts?) -> UI`
@@ -52,6 +52,8 @@ table.insert(CoolGUI.ThemeNames, "ocean") -- also list it in the Settings tab
 | `search` | `boolean` | `true` | Search bar in the header covering every tab. `Ctrl+K` opens it, and so does `/` while the pointer is over the window (elsewhere `/` opens the chat) |
 | `floatingToggle` | `boolean` | `true` | Draggable reopen pill while hidden |
 | `saveWindow` | `boolean` | `true` | Persists window rect, pill pos, scale & theme in `_meta.json` |
+| `keyList` | `boolean` | `false` | Starts with the key list shown over the game; the user's own choice in Settings replaces it |
+| `tips` | `boolean` | `true` | A short "Good to Know" toast on the first start. It returns on the next two starts unless "Got it" is clicked |
 | `toggleKeys` | `boolean` | `true` | Right-clicking a toggle gives it a key |
 | `favorites` | `boolean` | `true` | A star next to each title pins the row to a Favorites tab |
 | `saveLog` | `boolean` | `true` | Keeps the activity log in `_log.txt` in the config folder, so it survives a server hop |
@@ -63,7 +65,7 @@ table.insert(CoolGUI.ThemeNames, "ocean") -- also list it in the Settings tab
 ## `UI` Methods & Properties
 
 ### Properties
-- `UI.Version` — Library version, e.g. `"v3.9"`
+- `UI.Version` — Library version, e.g. `"v3.10"`
 - `UI.ScreenGui` — Mounted `ScreenGui` instance
 - `UI.Root` — The window's outer `Frame`
 - `UI.Theme` — Live color table (see [Theme Colors](#theme-colors)); updated in place by `setTheme`
@@ -83,7 +85,8 @@ table.insert(CoolGUI.ThemeNames, "ocean") -- also list it in the Settings tab
 - `UI:setScale(scale) -> number` / `UI:getScale() -> number`
 - `UI:setToggleKey(keyCode | false)` / `UI:getToggleKey() -> keyCode?`
 - `UI:setStatus(text, tone?)` — `tone`: `"default"` \| `"success"` \| `"warning"` \| `"danger"`
-- `UI:resetWindow()` — Back to the starting size, centered, and resets the floating pill position
+- `UI:setKeyList(bool)` / `UI:isKeyListShown() -> boolean` — A small box over the game with every key in use and whether its toggle is on. It can be dragged, stays when the window is hidden, and has a switch in the settings preset
+- `UI:resetWindow()` — Back to the starting size, centered, and resets the positions of the floating pill and the key list
 - `UI:notify(title, message?, kind?, duration?, opts?)` — `kind`: `"info"` \| `"success"` \| `"warning"` \| `"danger"`; `duration`: seconds, `3.5` by default, `math.huge` stays until clicked; `opts`: `{ actionText, onAction, log }`; every toast is also added to the activity log unless `log = false`
 - `UI:log(text, kind?)` / `UI:clearLog()` — Adds a line to the activity log without a toast *(the last 100 are kept; repeats are counted)*
 - `UI:confirm(title, message, onConfirm, opts?)` — `opts`: `{ confirmText, cancelText, style }` *(one dialog at a time: a new one replaces the open one)*
@@ -100,6 +103,7 @@ table.insert(CoolGUI.ThemeNames, "ocean") -- also list it in the Settings tab
 - `UI:loadConfig(name?) -> ok, profileOrErr`
 - `UI:deleteConfig(name?) -> ok, profileOrErr`
 - `UI:resetConfig()`
+- `UI:snapshotConfig() -> restore()` — Remembers every flagged setting; the function it returns puts them back *(the Load, Reset, and Import buttons use it for their Undo)*
 - `UI:exportConfig() -> ok, jsonOrErr` *(auto-copies if clipboard exists)*
 - `UI:importConfig(jsonStr) -> ok, msgOrErr`
 - `UI:setAutoSave(enabled) -> boolean`
@@ -112,7 +116,11 @@ table.insert(CoolGUI.ThemeNames, "ocean") -- also list it in the Settings tab
 
 - `local cat = UI:addCategory(title)`
   - `cat.setExpanded(bool)`
-- `local tab = UI:addTab(name, cat?)`
+- `UI:addHomeTab(opts?) -> tab` — A ready-made first page: the player's avatar and name, the game, FPS, ping, and time in this server. `opts`: `{ title?, icon?, discord?, news?, newsTitle? }`; `discord` adds a Copy Invite button, `news` (a string or a list) adds a What's New card. Call it before the other tabs to start on it
+- `local tab = UI:addTab(name, cat?, opts?)` — `opts`: `{ icon }`
+- `tab:setIcon(icon)` — `nil` removes it
+- **Icons:** a name from the list below *(also in `CoolGUI.Icons`)*, a Roblox image (`"rbxassetid://..."` or the number), or a single character. Home and Favorites show theirs once one of your tabs has an icon.
+  `bag`, `bell`, `bolt`, `box`, `chart`, `clock`, `code`, `coin`, `dumbbell`, `eye`, `flag`, `folder`, `gear`, `gift`, `globe`, `grid`, `heart`, `home`, `info`, `key`, `list`, `lock`, `map`, `pin`, `play`, `search`, `server`, `shield`, `sliders`, `star`, `sword`, `swords`, `target`, `trophy`, `user`, `users`
   - `tab:select()`
   - `tab:setBadge(text, style?)` — `style`: `"default"` \| `"accent"` \| `"success"` \| `"warning"` \| `"danger"` (`""` as text hides it)
   - `tab:addGroup(title?, defaultExpanded?) -> group`

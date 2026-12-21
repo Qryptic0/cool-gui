@@ -2,6 +2,19 @@
 
 All notable changes to **Cool GUI** are documented here.
 
+## v3.10 (Tab Icons, Key List, Home Page & Undo)
+Scripts written for v3.9 keep working as they are.
+
+**Added**
+- **Tab icons:** `UI:addTab("Combat", cat, { icon = "sword" })` with 36 built-in line icons that follow the theme. An image id or a single character works too. `tab:setIcon()` changes it later.
+- **Key list:** a small box over the game that shows every key in use and whether its toggle is on. It is off until the user turns it on in Settings, or the script passes `keyList = true`.
+- **Home page:** `UI:addHomeTab({ discord = "...", news = { ... } })` shows the player, the game, FPS, ping, time in the server, an invite button, and what's new.
+- **Undo** on the toast after Load, Reset, and Import. `UI:snapshotConfig()` gives scripts the same.
+- **First-start tips:** one toast about hiding the window, searching, pinning, and toggle keys. `tips = false` turns it off.
+
+**Fixed**
+- Tabs always sit under their own category. They used to land under the last one when a script made all its categories first.
+
 ## v3.9 (Toggle Keys, Favorites & Activity Log)
 Scripts written for v3.8 keep working as they are, and get all three without a change.
 

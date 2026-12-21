@@ -1,4 +1,4 @@
--- Cool GUI Example (v3.9) — ultra-compact starter using addSettingsPreset().
+-- Cool GUI Example (v3.10) — ultra-compact starter using addSettingsPreset().
 -- Copy this file as the base for any new Roblox script.
 
 local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/main/library.lua?t=" .. os.time()))()
@@ -13,9 +13,10 @@ local UI = CoolGUI.new({
     toggleKey    = Enum.KeyCode.RightShift, -- false = no hotkey
 })
 
-local tabMain = UI:addTab("General",  UI:addCategory("Main"))
-local tabMap  = UI:addTab("Map",      UI:addCategory("World"))
-local tabMisc = UI:addTab("Settings", UI:addCategory("Misc"))
+UI:addHomeTab({ news = { "Tab icons", "A key list over the game", "Undo after Reset" } }) -- also takes discord = "https://discord.gg/..."
+local tabMain = UI:addTab("General",  UI:addCategory("Main"), { icon = "sliders" })
+local tabMap  = UI:addTab("Map",      UI:addCategory("World"), { icon = "map" })
+local tabMisc = UI:addTab("Settings", UI:addCategory("Misc"), { icon = "gear" })
 
 -- Main -> General
 local overview = tabMain:addGroup("Overview", true)

@@ -109,8 +109,8 @@ for name in string.gmatch([[Name Parent ClassName Size Position AnchorPoint Auto
     ClearTextOnFocus CanvasPosition CanvasSize AutomaticCanvasSize ScrollBarThickness ScrollBarImageColor3 ScrollBarImageTransparency
     CornerRadius Color Thickness Transparency ApplyStrokeMode PaddingTop PaddingRight PaddingBottom PaddingLeft Padding FillDirection
     HorizontalAlignment VerticalAlignment SortOrder MaxSize MinSize Scale ResetOnSpawn ZIndexBehavior DisplayOrder TouchEnabled MouseEnabled
-    DisplayName LocalPlayer PlaceId JobId CurrentCamera ViewportSize]], "%S+") do PROPS[name] = true end
-local GUI = { Frame = true, TextLabel = true, TextButton = true, TextBox = true, ScrollingFrame = true }
+    DisplayName LocalPlayer PlaceId JobId UserId DistributedGameTime Image ImageColor3 CurrentCamera ViewportSize]], "%S+") do PROPS[name] = true end
+local GUI = { Frame = true, TextLabel = true, TextButton = true, TextBox = true, ScrollingFrame = true, ImageLabel = true }
 local DEFAULTS = {
     Visible = true, Text = "", TextFits = true, TextBounds = v2(40, 14), TextColor3 = Color3.new(), PlaceholderColor3 = Color3.new(), BackgroundColor3 = Color3.new(),
     Color = Color3.new(), Transparency = 0, BackgroundTransparency = 0, Scale = 1, Rotation = 0, DisplayOrder = 0, CanvasPosition = v2(0, 0),
@@ -180,6 +180,8 @@ function Methods:IsFocused() return focusedBox == self end
 -- Services
 local services, held, mouse = {}, {}, v2(0, 0)
 function Methods:GetService(name) services[name] = services[name] or Instance.new(name); return services[name] end
+function Methods:GetNetworkPing() return 0.05 end
+function Methods:GetProductInfo() return { Name = "Test Game" } end
 function Methods:IsLoaded() return true end
 function Methods:HttpGet() return "" end
 function Methods:GetPlayers() return self:GetChildren() end
@@ -209,11 +211,12 @@ function Methods:JSONDecode(s) return copyPlain(jsonStore[tonumber(string.match(
 game = Instance.new("DataModel")
 game.PlaceId, game.JobId = 1, "test-server"
 workspace = Instance.new("Workspace")
+workspace.DistributedGameTime = 3905
 local UserInput, Players = game:GetService("UserInputService"), game:GetService("Players")
 UserInput.TouchEnabled, UserInput.MouseEnabled = false, true
 local function addPlayer(name)
     local p = Instance.new("Player")
-    p.Name, p.DisplayName, p.Parent = name, name, Players
+    p.Name, p.DisplayName, p.UserId, p.Parent = name, name, 1, Players
     return p
 end
 Players.LocalPlayer = addPlayer("Tester")

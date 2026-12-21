@@ -298,7 +298,52 @@ local plain = CoolGUI.new({ guiName = "Plain", favorites = false, toggleKeys = f
 local pt = plain:addTab("T"):addGroup("G"):addToggle("P"); rightClick(pt.row); pt.row.MouseEnter:Fire(); plain:log("x"); advance(2)
 check("all three can be turned off", find(plain, "TextButton", "Press key...") == nil and find(plain, "TextButton", "Star") == nil and files["Plain/_log.txt"] == nil and not plain:setRowPinned(pt, true)); plain:destroy()
 
--- 9. A script error is reported, not thrown; closing leaves nothing behind
+-- 9. Icons, key list, home page, undo, first-start tips
+local function hub10(o) o = o or {}; o.guiName, o.configFolder = "Ten", "Ten"; return CoolGUI.new(o) end
+local ten = hub10()
+local homeTab = ten:addHomeTab({ discord = "https://discord.gg/test", news = { "One", "Two" } })
+local hOrder = find(ten, "TextLabel", "Home").Parent
+check("home greets and shows the game", find(ten, "TextLabel", "Welcome, Tester") ~= nil and find(ten, "TextLabel", "@Tester  •  Test Game") ~= nil and find(ten, "TextLabel", "•  One\n•  Two") ~= nil)
+advance(2.2); check("home counts frames, ping and time", find(ten, "TextLabel", "50 ms") ~= nil and find(ten, "TextLabel", "1h 05m") ~= nil and (find(ten, "TextLabel", "60") or find(ten, "TextLabel", "61") or find(ten, "TextLabel", "59")) ~= nil)
+click(ten, "Copy Invite"); check("the invite is copied", copied == "https://discord.gg/test")
+check("no icons until the script uses one", hOrder:FindFirstChild("Icon") == nil)
+local fight = ten:addTab("Fight", ten:addCategory("Main"), { icon = "sword" })
+check("then Home gets its own", hOrder:FindFirstChild("Icon") ~= nil and find(ten, "TextLabel", "Fight").Parent:FindFirstChild("Icon") ~= nil)
+fight:setIcon("☠"); check("a character can be an icon", find(ten, "TextLabel", "☠") ~= nil)
+fight:setIcon("nonsense"); check("an unknown name warns", #problems == 1 and string.find(table.remove(problems), "no icon named 'nonsense'", 1, true) ~= nil)
+for _, name in ipairs(CoolGUI.Icons) do fight:setIcon(name); assert(#find(ten, "TextLabel", "Fight").Parent:FindFirstChild("Icon"):GetChildren() > 0, name) end
+local fightG = fight:addGroup("G", true)
+local tg = fightG:addToggle("Aura", nil, false, nil, "aura", { key = Enum.KeyCode.F })
+local tl = fightG:addSlider("Range", nil, 0, 10, 4, nil, { flag = "range" })
+local kb = fightG:addKeybind("Dash", nil, nil, nil, function() end, "dash")
+fight:select(); local before = listeners["RunService.RenderStepped"]; homeTab:select(); local open = listeners["RunService.RenderStepped"]; fight:select()
+check("frames are counted only while Home is open", open == before + 1 and listeners["RunService.RenderStepped"] == before)
+local tset = ten:addTab("Settings"):addSettingsPreset()
+advance(2); check("tips on the first start", find(ten, "TextLabel", "Good to Know") ~= nil and string.find(files["Ten/_meta.json"], "json") ~= nil)
+click(ten, "Got it")
+check("the key list starts hidden", not ten:isKeyListShown() and find(ten, "TextLabel", "Show / hide window") == nil)
+ten:setKeyList(true); advance(0.1)
+local function inList(text) local b = find(ten, "TextLabel", "Show / hide window").Parent.Parent; for _, d in ipairs(b:GetDescendants()) do if d.ClassName == "TextLabel" and d.Text == text and isShown(d) then return true end end return false end
+check("the key list shows keys and states", inList("Aura") and inList("Off") and inList("RShift") and not inList("Dash"))
+press("F"); advance(0.1); check("it follows the toggle", inList("On") and not inList("Off"))
+kb.set(Enum.KeyCode.G); advance(0.1); check("and new keys", inList("Dash") and inList("G"))
+kb.set(nil); tg.setVisible(false); advance(0.1); check("and leaves out what is gone", not inList("Dash") and not inList("Aura")); tg.setVisible(true)
+
+tl.set(9); local undoFn = ten:snapshotConfig(); ten:resetConfig(); check("reset", tl.get() == 4 and not tg.get())
+undoFn(); check("a snapshot puts it back", tl.get() == 9 and tg.get())
+click(ten, "Settings"); click(ten, "Reset"); click(ten, "Reset"); advance(0.2)
+local undoBtn = find(ten, "TextButton", "Undo"); check("Reset offers Undo", undoBtn ~= nil and tl.get() == 4)
+if undoBtn then undoBtn.Activated:Fire() end; advance(0.1); check("Undo restores every setting", tl.get() == 9 and tg.get())
+ten:saveConfig("a"); tl.set(2); ten:loadConfig("a"); check("loading still works", tl.get() == 9)
+ten:destroy(); check("nothing is left running", (listeners["RunService.RenderStepped"] or 0) <= before)
+ten = hub10(); ten:addTab("T"):addGroup("G"):addToggle("P"); advance(2)
+check("the key list is remembered, the tips are over", ten:isKeyListShown() and find(ten, "TextLabel", "Good to Know") == nil); ten:destroy()
+
+local nav = CoolGUI.new({ guiName = "Nav", tips = false }); local ca, cb = nav:addCategory("A1"), nav:addCategory("B1"); nav:addTab("InB", cb); nav:addTab("InA", ca)
+local function orderOf(text) return find(nav, "TextLabel", text).Parent.LayoutOrder end
+check("tabs sit under their own category", orderOf("A1") < orderOf("InA") and orderOf("InA") < orderOf("B1") and orderOf("B1") < orderOf("InB")); nav:destroy()
+
+-- 10. A script error is reported, not thrown; closing leaves nothing behind
 tab:select(); g:addButton("Broken", "Desc", "Break", function() error("on purpose") end); click(UI, "Break")
 check("a broken callback is caught", #problems == 1 and string.find(problems[1], "on purpose", 1, true) ~= nil and table.remove(problems) ~= nil)
 UI:onUnload(log("unload"))

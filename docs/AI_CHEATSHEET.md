@@ -1,8 +1,8 @@
-# Cool GUI v3.9 — AI Cheatsheet (Read This Only)
+# Cool GUI v3.10 — AI Cheatsheet (Read This Only)
 
 Load:
 ```lua
-local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/refs/tags/v3.9/library.lua"))()
+local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/refs/tags/v3.10/library.lua"))()
 local UI = CoolGUI.new({ title="Name", subtitle="Hub", version="v1.0", glyph="N", theme="obsidian", configFolder="GameName", perPlace=false, autoSave=false, toggleKey=Enum.KeyCode.RightShift }) -- toggleKey=false: no hotkey; configFolder (or guiName) must be unique per script: a hub with the same name gets replaced, others stay open
 ```
 Themes: `obsidian | void | carbon | midnight | slate`
@@ -10,7 +10,8 @@ Styles/kinds: `default | accent | success | warning | danger` (toasts use `info`
 
 Nav:
 ```lua
-local tab = UI:addTab("General", UI:addCategory("Main")) -- repeat for World / Misc
+UI:addHomeTab({ discord = "https://discord.gg/...", news = { "..." } }) -- optional first page: avatar, FPS, ping, server time
+local tab = UI:addTab("General", UI:addCategory("Main"), { icon = "sliders" }) -- repeat for World / Misc
 tab:setBadge("ON", "success") -- "" clears
 local g = tab:addGroup("Section", true) -- false = collapsed
 tab:addSettingsPreset({ toastPreview=false, configs=true, onTheme=fn }) -- Theme + Scale + Keybind + Window Actions + Configs
@@ -40,11 +41,12 @@ Controls (optional last `flag` string enables Save/Load/Reset/AutoSave; `set` ne
 UI helpers:
 - Lifecycle: `UI:loop(sec, fn(dt))` (auto-stops; return `false` to stop), `UI:track(conn)`, `UI:onUnload(fn)`, `UI:isAlive()`, `UI:safeCall(label, fn, ...)`, `UI.Capabilities`, `UI.MountTarget`
 - Feedback: `UI:notify(title, msg, kind, dur, { actionText, onAction })` *(`dur=math.huge` stays until clicked)*, `UI:confirm(title, msg, onYes, { confirmText, cancelText, style })`, `UI:prompt(title, placeholder, fn(txt), { message, defaultText, confirmText, style })`, `UI:setStatus(txt, tone)`, `UI:log(txt, kind)` *(activity log line without a toast; toasts are logged by themselves)*
-- Window: `UI:setVisible(b)`, `UI:toggle()`, `UI:setTheme(name)`, `UI:setScale(n)`, `UI:resetWindow()`, `UI:createMiniHud({ { id, label, value, color? } }, opts)`, `UI:destroy()`
+- Tab icons: `bag`, `bell`, `bolt`, `box`, `chart`, `clock`, `code`, `coin`, `dumbbell`, `eye`, `flag`, `folder`, `gear`, `gift`, `globe`, `grid`, `heart`, `home`, `info`, `key`, `list`, `lock`, `map`, `pin`, `play`, `search`, `server`, `shield`, `sliders`, `star`, `sword`, `swords`, `target`, `trophy`, `user`, `users` *(only these names, a `"rbxassetid://..."`, or one character)*
+- Window: `UI:setKeyList(b)`, `UI:setVisible(b)`, `UI:toggle()`, `UI:setTheme(name)`, `UI:setScale(n)`, `UI:resetWindow()`, `UI:createMiniHud({ { id, label, value, color? } }, opts)`, `UI:destroy()`
 - Custom frames: parent to `g.frame`; colors from `UI.Theme` (`GroupBg`, `PillBg`, `TextPrimary`, `TextSecondary`, `Accent`...); `UI:bindSurface(obj, prop, "GroupBg")` follows theme switches (text does by itself); `UI:makePillButton(parent, size, pos, text, style, fn)`; `tab:registerSearchItem({ title, desc, group, obj })`
-- Config: `UI:getFlag(f)`, `UI:getFlags()`, `UI:setFlag(f,v)`, `UI:registerFlag(f,get,set,def)`, `UI:saveConfig(n)`, `UI:loadConfig(n)`, `UI:exportConfig()`, `UI:importConfig(json)`, `UI:applyAutoLoad()` *(call last!)*
+- Config: `UI:getFlag(f)`, `UI:getFlags()`, `UI:setFlag(f,v)`, `UI:registerFlag(f,get,set,def)`, `UI:saveConfig(n)`, `UI:loadConfig(n)`, `UI:exportConfig()`, `UI:importConfig(json)`, `UI:snapshotConfig()` *(returns an undo function)*, `UI:applyAutoLoad()` *(call last!)*
 
-Optional add-ons (separate `loadstring` URLs under `.../refs/tags/v3.9/addons/`):
+Optional add-ons (separate `loadstring` URLs under `.../refs/tags/v3.10/addons/`):
 - `webhook.lua`: `Webhook.new(url, { minInterval=5 }):send(title, desc, fields, { kind, waitForId })` / `:edit(msgId, ...)`
 - `serverhop.lua`: `ServerHop.hop({ maxPlayers=4, sort="smallest", autoExecUrl=url })` / `ServerHop.rejoin({ autoExecUrl=url })`
 - `anti_afk.lua`: `AntiAFK.enable(UI)`

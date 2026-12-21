@@ -1,4 +1,4 @@
--- Cool GUI Library (v3.9)
+-- Cool GUI Library (v3.10)
 -- Minimal, polished Dark Glass UI library for Roblox scripts.
 -- API & guide: https://github.com/Qryptic0/cool-gui
 --
@@ -14,7 +14,7 @@
 --   Escape               Closes the top layer: dialog, color picker, dropdown, search (Roblox opens its menu too, unless you are typing)
 --   Close button         Two-click confirm (prevents accidental unload)
 
-local VERSION = "v3.9"
+local VERSION = "v3.10"
 
 local Players = game:GetService("Players")
 if not game:IsLoaded() then pcall(function() game.Loaded:Wait() end) end
@@ -32,6 +32,47 @@ local LocalPlayer = Players.LocalPlayer
 local WHITE, BLACK = Color3.new(1, 1, 1), Color3.new(0, 0, 0)
 local RADIUS = { xs = 4, sm = 6, md = 8, lg = 10, xl = 12, pill = 999 }
 local FONT = { caption = 11, body = 12, sub = 13, title = 14, modal = 15, glyph = 20 }
+
+-- Line icons on a 16x16 grid, drawn from frames so nothing has to download. Parts are separated by ";":
+-- "x,y x,y ..." is a line through those points, "o x,y r" a ring, "d x,y r" a filled dot
+local ICONS = {
+    bag = "3,5.5 13,5.5 13.8,14 2.2,14 3,5.5; 5.5,7.5 5.5,4 6.7,2.3 9.3,2.3 10.5,4 10.5,7.5",
+    bell = "3,11.5 4.2,9.6 4.2,6.4 5.4,3.9 8,2.8 10.6,3.9 11.8,6.4 11.8,9.6 13,11.5 3,11.5; 6.6,13.9 9.4,13.9",
+    bolt = "9,1.8 3.2,9.2 7.6,9.2 7,14.2 12.8,6.8 8.4,6.8 9,1.8",
+    box = "8,1.8 13.8,4.8 13.8,11.2 8,14.2 2.2,11.2 2.2,4.8 8,1.8; 2.2,4.8 8,7.8 13.8,4.8; 8,7.8 8,14.2",
+    chart = "2.2,2.5 2.2,13.5 13.8,13.5; 5.6,10.8 5.6,8.5; 8.8,10.8 8.8,5.5; 12,10.8 12,3.5",
+    clock = "o 8,8 6; 8,4.6 8,8 10.6,9.4",
+    code = "5,4 1.5,8 5,12; 11,4 14.5,8 11,12; 9.2,3 6.8,13",
+    coin = "o 8,8 6; o 8,8 2.8",
+    dumbbell = "4.6,3.8 4.6,12.2; 11.4,3.8 11.4,12.2; 2,5.8 2,10.2; 14,5.8 14,10.2; 4.6,8 11.4,8",
+    eye = "1.5,8 4.2,4.9 8,3.6 11.8,4.9 14.5,8 11.8,11.1 8,12.4 4.2,11.1 1.5,8; o 8,8 1.9",
+    flag = "3.5,14.2 3.5,2.5 12.8,2.5 10.6,5.9 12.8,9.3 3.5,9.3",
+    folder = "2,12.8 2,3.5 6.2,3.5 7.6,5.2 14,5.2 14,12.8 2,12.8",
+    gear = "o 8,8 4.3; o 8,8 1.5; 8,3.7 8,1.5; 8,12.3 8,14.5; 3.7,8 1.5,8; 12.3,8 14.5,8; 5,5 3.4,3.4; 11,5 12.6,3.4; 5,11 3.4,12.6; 11,11 12.6,12.6",
+    gift = "2.5,5.2 13.5,5.2 13.5,8 2.5,8 2.5,5.2; 3.5,8 3.5,14 12.5,14 12.5,8; 8,5.2 8,14; 8,5.2 5.2,4.4 5,2.4 6.8,2.2 8,5.2 9.2,2.2 11,2.4 10.8,4.4 8,5.2",
+    globe = "o 8,8 6; 2,8 14,8; 8,2 5.6,5 5.6,11 8,14 10.4,11 10.4,5 8,2",
+    grid = "2.5,2.5 6.5,2.5 6.5,6.5 2.5,6.5 2.5,2.5; 9.5,2.5 13.5,2.5 13.5,6.5 9.5,6.5 9.5,2.5; 2.5,9.5 6.5,9.5 6.5,13.5 2.5,13.5 2.5,9.5; 9.5,9.5 13.5,9.5 13.5,13.5 9.5,13.5 9.5,9.5",
+    heart = "8,13.8 2.6,8.4 2,6 3,3.7 5.2,2.9 8,4.8 10.8,2.9 13,3.7 14,6 13.4,8.4 8,13.8",
+    home = "1.8,7.6 8,2.3 14.2,7.6; 3.5,6.4 3.5,13.5 12.5,13.5 12.5,6.4; 6.4,13.5 6.4,9.6 9.6,9.6 9.6,13.5",
+    info = "o 8,8 6; d 8,5.1 0.9; 8,7.7 8,11.1",
+    key = "o 5,11 2.8; 7,9 13.5,2.5; 11,5 13,7",
+    list = "d 2.8,4 1; d 2.8,8 1; d 2.8,12 1; 6,4 14,4; 6,8 14,8; 6,12 14,12",
+    lock = "3.2,7.2 12.8,7.2 12.8,14 3.2,14 3.2,7.2; 5.2,7.2 5.2,4.4 6.4,2.6 8,2 9.6,2.6 10.8,4.4 10.8,7.2",
+    map = "2,4.5 6,2.5 10,4.5 14,2.5 14,11.5 10,13.5 6,11.5 2,13.5 2,4.5; 6,2.5 6,11.5; 10,4.5 10,13.5",
+    pin = "8,14.2 4.2,9 3.4,6.4 4.6,3.4 8,1.8 11.4,3.4 12.6,6.4 11.8,9 8,14.2; o 8,6.3 1.5",
+    play = "4.5,2.8 12.8,8 4.5,13.2 4.5,2.8",
+    search = "o 7,7 4.6; 10.4,10.4 14,14",
+    server = "2.2,2.5 13.8,2.5 13.8,7 2.2,7 2.2,2.5; 2.2,9 13.8,9 13.8,13.5 2.2,13.5 2.2,9; d 5,4.8 0.9; d 5,11.2 0.9",
+    shield = "8,1.8 13.2,3.8 13.2,8 11.6,11.6 8,14.2 4.4,11.6 2.8,8 2.8,3.8 8,1.8",
+    sliders = "2,4.8 14,4.8; 2,11.2 14,11.2; d 10.4,4.8 2.1; d 5.6,11.2 2.1",
+    star = "8,1.9 9.7,6 14.2,6.4 10.8,9.3 11.8,13.7 8,11.3 4.2,13.7 5.2,9.3 1.8,6.4 6.3,6 8,1.9",
+    sword = "13.8,2.2 6.2,9.8; 3.8,8.2 7.8,12.2; 5.6,10.4 2.4,13.6",
+    swords = "13.5,2.5 5,11; 2.5,2.5 11,11; 3.4,9.4 6.6,12.6; 12.6,9.4 9.4,12.6; 4.6,11.4 2.5,13.5; 11.4,11.4 13.5,13.5",
+    target = "o 8,8 5; d 8,8 1.3; 8,1 8,4.4; 8,11.6 8,15; 1,8 4.4,8; 11.6,8 15,8",
+    trophy = "4.5,2.5 11.5,2.5 11.5,7 10,9.4 6,9.4 4.5,7 4.5,2.5; 8,9.4 8,13.5; 5,13.6 11,13.6; 4.5,3.8 2,3.8 2.4,6.2 4.6,7.2; 11.5,3.8 14,3.8 13.6,6.2 11.4,7.2",
+    user = "o 8,5 2.8; 2.8,14 3.6,11.4 5.6,10.2 10.4,10.2 12.4,11.4 13.2,14",
+    users = "o 6,5.2 2.4; 1.6,13.5 2.3,11.2 4,10.2 8,10.2 9.7,11.2 10.4,13.5; 10.6,3 12.2,4 12.2,6.4 10.6,7.4; 12,10.4 13.7,11.4 14.4,13.5",
+}
 
 -- TextMuted is at least 4.5:1 on GroupBg in every theme, so small labels stay readable
 local THEMES = {
@@ -145,6 +186,51 @@ local function make(className, props, parent)
     if parent then inst.Parent = parent end
     return inst
 end
+-- Draws a name from ICONS, an image id, or a character like an emoji. Returns the frame and its { object, color property } parts.
+local function drawIcon(parent, icon, size, pos, color)
+    local holder = make("Frame", { Name = "Icon", Size = UDim2.fromOffset(size, size), Position = pos, BackgroundTransparency = 1 }, parent)
+    local parts, art = {}, ICONS[icon]
+    if not art then
+        local text = tostring(icon)
+        if type(icon) == "number" or string.find(text, "^%a+://") then
+            local image = make("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = type(icon) == "number" and ("rbxassetid://" .. text) or text, ImageColor3 = color }, holder)
+            return holder, { { image, "ImageColor3" } }
+        end
+        if string.find(text, "^[%w_%-]+$") and #text > 1 then warn("[CoolGUI] There is no icon named '" .. text .. "'. docs/API.md lists them."); text = "" end
+        return holder, { { make("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = text, TextColor3 = color, Font = Enum.Font.BuilderSansMedium, TextSize = size - 1 }, holder), "TextColor3" } }
+    end
+    -- Sizes are scales, because offsets lose their decimals
+    local function dot(x, y, w, h, angle)
+        local f = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x / 16, y / 16), Size = UDim2.fromScale(w / 16, h / 16), Rotation = angle, BackgroundColor3 = color, BorderSizePixel = 0 }, holder)
+        make("UICorner", { CornerRadius = UDim.new(1, 0) }, f)
+        return f
+    end
+    local WIDTH = 1.4
+    for part in string.gmatch(art, "[^;]+") do
+        local kind, cx, cy, r = string.match(part, "^%s*([od]) ([%d.]+),([%d.]+) ([%d.]+)")
+        if kind then
+            local d = (kind == "o") and (r * 2 - WIDTH) or r * 2
+            local f = dot(tonumber(cx), tonumber(cy), d, d, 0)
+            if kind == "o" then
+                f.BackgroundTransparency = 1
+                table.insert(parts, { make("UIStroke", { Color = color, Thickness = WIDTH * size / 16 }, f), "Color" })
+            else
+                table.insert(parts, { f, "BackgroundColor3" })
+            end
+        else
+            local px, py = nil, nil
+            for xs, ys in string.gmatch(part, "([%d.]+),([%d.]+)") do
+                local x, y = tonumber(xs), tonumber(ys)
+                if px then
+                    local dx, dy = x - px, y - py
+                    table.insert(parts, { dot((x + px) / 2, (y + py) / 2, math.sqrt(dx * dx + dy * dy) + WIDTH, WIDTH, math.deg(math.atan2(dy, dx))), "BackgroundColor3" })
+                end
+                px, py = x, y
+            end
+        end
+    end
+    return holder, parts
+end
 
 -- Decimals needed to write n exactly (10 -> 0, 2.5 -> 1, 0.05 -> 2), or nil if it never ends (1/3)
 local function decimalsOf(n)
@@ -255,6 +341,9 @@ function CoolGUI.new(opts)
         ToggleKeys     = (opts.toggleKeys ~= false),
         Favorites      = (opts.favorites ~= false),
         SaveLog        = (opts.saveLog ~= false),
+        KeyList        = (opts.keyList == true), -- the user's own choice replaces it
+        Tips           = (opts.tips ~= false),
+        TipsShown      = 0,
         Pins           = {}, -- row ids in the order they were pinned
         KeyOf          = {}, -- row id -> key name the user gave a toggle ("" = cleared)
     }
@@ -388,6 +477,9 @@ function CoolGUI.new(opts)
                 for id, key in pairs(type(data.toggleKeys) == "table" and data.toggleKeys or {}) do
                     if type(id) == "string" and type(key) == "string" then cfg.KeyOf[id] = key end
                 end
+                if type(data.keyList) == "boolean" then cfg.KeyList = data.keyList end
+                if type(data.keyListPos) == "table" and type(data.keyListPos.x) == "number" and type(data.keyListPos.y) == "number" then cfg.KeyListPos = data.keyListPos end
+                cfg.TipsShown = tonumber(data.tipsShown) or 0
                 if type(data.uiScale) == "number" then uiScale = math.clamp(data.uiScale, 0.75, 1.35) end
             end
         end
@@ -474,6 +566,8 @@ function CoolGUI.new(opts)
             floatPos = cfg.SaveWindow and savedFloatPos or nil,
             favorites = #cfg.Pins > 0 and cfg.Pins or nil,
             toggleKeys = next(cfg.KeyOf) and cfg.KeyOf or nil,
+            keyList = cfg.KeyList, keyListPos = cfg.SaveWindow and cfg.KeyListPos or nil,
+            tipsShown = cfg.TipsShown > 0 and cfg.TipsShown or nil,
         }
         local okE, json = pcall(function() return HttpService:JSONEncode(payload) end)
         if not okE then return false end
@@ -2041,6 +2135,7 @@ function CoolGUI.new(opts)
             addCorner(row.shield, RADIUS.md); bindSurface(row.shield, "BackgroundColor3", "GroupBg")
         end
         row.shield.Visible = not on
+        rowTools.keysChanged()
         return true
     end
     function rowTools.setVisible(row, on)
@@ -2076,8 +2171,9 @@ function CoolGUI.new(opts)
     end
 
     -- Right-click on a toggle: the next key pressed switches it from then on. The badge appears with the first key.
-    function rowTools.addToggleKey(row, title, track, hit, defaultKey, flip)
-        local entry = { label = title, row = row }
+    function rowTools.addToggleKey(row, title, track, hit, defaultKey, flip, get)
+        local entry = { label = title, row = row, get = get }
+        rowTools.anyToggle = true
         local badge, stroke, mine = nil, nil, {}
         local textSize = row.textCol.Size
         function entry.callback()
@@ -2098,6 +2194,7 @@ function CoolGUI.new(opts)
         local function forget()
             local i = table.find(keybindListeners, entry)
             if i then table.remove(keybindListeners, i) end
+            rowTools.keysChanged()
         end
         local function setKey(kc)
             forget()
@@ -2143,6 +2240,78 @@ function CoolGUI.new(opts)
         end
         if key then setKey(key) end
         return function() return entry.key end, setKey
+    end
+
+    -- Key list: a small box over the game with every key that does something, and what its toggle is set to
+    do
+        local box, lines, queued = nil, {}, false
+        local HOME = UDim2.new(0, 18, 0.3, hub.slot * 40)
+        local function render()
+            queued = false
+            if isTornDown or not (box and box.Visible) then return end
+            local items = {}
+            for _, e in ipairs(keybindListeners) do
+                if e.key and not (e.row and e.row.hidden) then
+                    local on = e.get and e.get()
+                    table.insert(items, { key = keyName(e.key), label = tostring(e.label or ""), on = on, state = e.get and (on and "On" or "Off") or "", off = e.row ~= nil and e.row.disabled == true })
+                end
+            end
+            table.sort(items, function(a, b) return a.label < b.label end)
+            if cfg.ToggleKey then table.insert(items, { key = keyName(cfg.ToggleKey), label = "Show / hide window", state = "" }) end
+            if #items == 0 then table.insert(items, { key = "--", label = "No keys set", state = "" }) end
+            local keyW = 24
+            for _, it in ipairs(items) do keyW = math.max(keyW, buttonWidth(it.key, 12, 24, 80)) end
+            for i, it in ipairs(items) do
+                local l = lines[i]
+                if not l then
+                    l = { frame = make("Frame", { Size = UDim2.new(1, 0, 0, 20), BackgroundTransparency = 1, LayoutOrder = i }, box) }
+                    l.key = make("TextLabel", { Size = UDim2.new(0, 0, 1, 0), BorderSizePixel = 0, Font = Enum.Font.BuilderSansBold, TextSize = FONT.caption }, l.frame)
+                    addCorner(l.key, RADIUS.sm)
+                    l.name = make("TextLabel", { BackgroundTransparency = 1, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, Font = Enum.Font.BuilderSansMedium, TextSize = FONT.body }, l.frame)
+                    l.state = make("TextLabel", { Size = UDim2.new(0, 24, 1, 0), Position = UDim2.new(1, -24, 0, 0), BackgroundTransparency = 1, TextXAlignment = Enum.TextXAlignment.Right, Font = Enum.Font.BuilderSansBold, TextSize = FONT.body }, l.frame)
+                    lines[i] = l
+                end
+                l.key.Text, l.name.Text, l.state.Text = it.key, it.label, it.state
+                l.key.Size = UDim2.new(0, keyW, 1, 0)
+                l.name.Position, l.name.Size = UDim2.fromOffset(keyW + 8, 0), UDim2.new(1, -(keyW + 8 + (it.state ~= "" and 30 or 0)), 1, 0)
+                l.key.BackgroundColor3, l.key.TextColor3 = THEME.PillBg, THEME.TextPrimary
+                l.name.TextColor3 = it.off and THEME.TextMuted or THEME.TextPrimary
+                l.state.TextColor3 = (it.on and not it.off) and THEME.ToggleOn or THEME.TextMuted
+                l.frame.Visible = true
+            end
+            for i = #items + 1, #lines do lines[i].frame.Visible = false end
+        end
+        function rowTools.keysChanged() -- several changes in one frame are drawn once
+            if queued or not (box and box.Visible) then return end
+            queued = true
+            task.defer(render)
+        end
+        function rowTools.showKeyList(on)
+            cfg.KeyList = on
+            if on and not box then
+                box = make("Frame", { Name = "KeyList", Size = UDim2.fromOffset(212, 0), AutomaticSize = Enum.AutomaticSize.Y, Position = HOME, BackgroundColor3 = THEME.ShellBg, BackgroundTransparency = THEME.ShellAlpha, BorderSizePixel = 0, Active = true, ZIndex = 33 }, PopupLayer)
+                addCorner(box, RADIUS.lg); addStroke(box, "Border", 1); addPad(box, 8, 10, 10, 10)
+                bindSurface(box, "BackgroundColor3", "ShellBg", "ShellAlpha")
+                make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, box)
+                make("TextLabel", { Size = UDim2.new(1, 0, 0, 16), BackgroundTransparency = 1, Text = cfg.Title, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, TextColor3 = THEME.TextMuted, Font = Enum.Font.BuilderSansBold, TextSize = FONT.caption, LayoutOrder = 0 }, box)
+                onThemeChange(function() render() end, box)
+                if cfg.SaveWindow and cfg.KeyListPos then floating[box] = Vector2.new(cfg.KeyListPos.x, cfg.KeyListPos.y) end
+                makeFloating(box, function(moved)
+                    if not moved or not cfg.SaveWindow then return end
+                    cfg.KeyListPos = { x = floating[box].X, y = floating[box].Y }
+                    writeMeta()
+                end)
+            end
+            if not box then return end
+            box.Visible = on
+            render()
+            placeFloating(box)
+        end
+        function rowTools.homeKeyList()
+            cfg.KeyListPos = nil
+            if box then floating[box], box.Position = nil, HOME end
+        end
+        if cfg.KeyList then rowTools.showKeyList(true) end
     end
 
     -- Favorites. A pinned row is not copied: the Favorites tab borrows the real one while it is open and gives it back
@@ -2211,15 +2380,18 @@ function CoolGUI.new(opts)
             local any = false
             for _, id in ipairs(cfg.Pins) do any = any or byId[id] ~= nil end
             if any and not favTab then -- made with the first pin, above every category
-                local api = UI:addTab("Favorites")
+                local api = UI:addTab("Favorites", nil, { quietIcon = "star" })
                 favTab, favPage = tabOf[api], api.frame
                 favTab.btn.LayoutOrder = -1
-                favTab.gap = make("Frame", { Size = UDim2.new(1, 0, 0, 3), BackgroundTransparency = 1, LayoutOrder = 0 }, SideList) -- same air as above a category
                 emptyLbl = make("TextLabel", { Size = UDim2.new(1, 0, 0, 60), BackgroundTransparency = 1, Text = "Nothing pinned. Point at a row and click the star next to its title.", TextWrapped = true, TextColor3 = THEME.TextMuted, Font = Enum.Font.BuilderSans, TextSize = FONT.body, Visible = false }, favPage)
             end
             if not favTab then return end
             favTab.btn.Visible = any or activeTab == favTab
-            favTab.gap.Visible = favTab.btn.Visible
+            rowTools.paintTopGap()
+        end
+        function rowTools.paintTopGap() -- same air below Home and Favorites as above a category
+            if not rowTools.topGap then rowTools.topGap = make("Frame", { Size = UDim2.new(1, 0, 0, 3), BackgroundTransparency = 1, LayoutOrder = 0 }, SideList) end
+            rowTools.topGap.Visible = rowTools.homeTab ~= nil or (favTab ~= nil and favTab.btn.Visible)
         end
         local function reload() -- after a change while the tab is open
             if not favTab or activeTab ~= favTab then return end
@@ -2276,6 +2448,7 @@ function CoolGUI.new(opts)
             until not byId[id] or byId[id].obj.Parent == nil
             byId[id] = row
             row.id, row.titleLbl = id, titleLbl
+            rowTools.anyRow = true
             if not cfg.Favorites then return end
             row.obj.MouseEnter:Connect(function() row.hovered = true; addStar(row); paintStar(row) end)
             row.obj.MouseLeave:Connect(function() row.hovered = false; paintStar(row) end)
@@ -2384,6 +2557,24 @@ function CoolGUI.new(opts)
         local okE, json = pcall(function() return HttpService:JSONEncode(payload) end)
         if not okE then return false, "Failed to encode config JSON." end
         return true, json
+    end
+    -- Remembers every flagged setting as it is now; the function it returns puts them back
+    function UI:snapshotConfig()
+        local ok, json = encodeConfig()
+        if not ok then return nil end
+        local profile = activeProfile
+        return function()
+            if isTornDown then return false end
+            local done = UI:importConfig(json)
+            activeProfile = profile
+            writeMeta(); notifyConfigListeners(); scheduleAutoSave()
+            return done
+        end
+    end
+    function rowTools.undo(restore) -- options for a toast with an Undo button
+        return restore and { actionText = "Undo", onAction = function()
+            if restore() then notify("Undone", "Your settings are back as they were.", "success", 2.5) end
+        end } or nil
     end
     function UI:exportConfig()
         local okE, json = encodeConfig()
@@ -2542,7 +2733,13 @@ function CoolGUI.new(opts)
             or ((tone == "danger" or tone == "error") and THEME.DangerText)
             or THEME.TextSecondary
     end
-    function UI:setToggleKey(kc) cfg.ToggleKey = kc or nil; refreshSubtitle(); syncSettings() end
+    function UI:setToggleKey(kc) cfg.ToggleKey = kc or nil; refreshSubtitle(); syncSettings(); rowTools.keysChanged() end
+    function UI:setKeyList(on)
+        rowTools.showKeyList(on == true)
+        syncSettings()
+        writeMeta()
+    end
+    function UI:isKeyListShown() return cfg.KeyList end
     function UI:getToggleKey() return cfg.ToggleKey end
     function UI:confirm(title, message, onConfirm, cOpts)
         openModal(false, tostring(title or "Are you sure?"), tostring(message or ""), onConfirm, cOpts or {})
@@ -2595,19 +2792,22 @@ function CoolGUI.new(opts)
         animateWindow(UDim2.fromOffset(fitWindow(cfg.Width, cfg.Height)), UDim2.fromScale(0.5, 0.5))
         floating[FloatBtn], FloatBtn.Position = nil, FLOAT_HOME
         savedWindow, savedFloatPos = nil, nil
+        rowTools.homeKeyList()
         writeMeta()
     end
     function UI:destroy() teardownAll() end
 
     -- Navigation builders
     local navOrder = 0
-    local function nextNavOrder() navOrder += 1; return navOrder end
+    local function nextNavOrder() navOrder += 1; return navOrder * 1000 end -- the numbers between are for the tabs of a category
     local function paintTab(t, apply, dur)
         local isSel = (t == activeTab)
         local dimmed = not isSel and search.tabHits ~= nil and not search.tabHits[t] -- no search hits in there
         apply(t.btn, { BackgroundColor3 = THEME.PillBg, BackgroundTransparency = isSel and 0 or 1 }, dur)
         apply(t.stroke, { Transparency = isSel and THEME.BorderSoftAlpha or 1 }, dur)
-        apply(t.label, { TextColor3 = (isSel and THEME.TextPrimary) or (dimmed and THEME.TextMuted) or THEME.TextSecondary }, dur)
+        local color = (isSel and THEME.TextPrimary) or (dimmed and THEME.TextMuted) or THEME.TextSecondary
+        apply(t.label, { TextColor3 = color }, dur)
+        for _, part in ipairs(t.iconParts or {}) do apply(part[1], { [part[2]] = color }, dur) end
     end
     paintTabs = function()
         for _, t in ipairs(tabs) do paintTab(t, tween, 0.14) end
@@ -2641,7 +2841,7 @@ function CoolGUI.new(opts)
         local btn = make("TextButton", { Size = UDim2.new(1, 0, 0, 22 + top), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, LayoutOrder = nextNavOrder() }, SideList)
         local lbl = make("TextLabel", { Size = UDim2.new(1, -28, 0, 22), Position = UDim2.fromOffset(10, top), BackgroundTransparency = 1, Text = title, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, TextColor3 = THEME.TextMuted, Font = Enum.Font.BuilderSansBold, TextSize = FONT.caption }, btn)
         local chev = makeChevron(btn, UDim2.new(1, -12, 0, top + 11), CHEVRON_UP, THEME.TextMuted, 16)
-        local catObj = { items = {}, expanded = true }
+        local catObj = { items = {}, expanded = true, order = btn.LayoutOrder }
         function catObj.setExpanded(v)
             if catObj.expanded == v then return end
             catObj.expanded = v
@@ -2658,13 +2858,34 @@ function CoolGUI.new(opts)
         return catObj
     end
 
-    function UI:addTab(name, catObj)
+    function rowTools.setTabIcon(t, icon)
+        if t.icon then t.icon:Destroy() end
+        t.icon, t.iconParts = nil, nil
+        if icon ~= nil and icon ~= "" then t.icon, t.iconParts = drawIcon(t.btn, icon, 16, UDim2.new(0, 10, 0.5, -8), THEME.TextSecondary) end
+        local x = t.icon and 34 or 10
+        t.label.Position, t.label.Size = UDim2.fromOffset(x, 0), UDim2.new(1, -(x + 8), 1, 0)
+        paintTab(t, paint, 0)
+    end
+    function rowTools.chooseTabIcon(t, tOpts)
+        t.quietIcon = tOpts.quietIcon -- Home and Favorites: only shown once the script gives one of its own tabs an icon
+        if tOpts.icon then
+            rowTools.setTabIcon(t, tOpts.icon)
+            rowTools.iconsUsed = true
+        end
+        if not rowTools.iconsUsed then return end
+        for _, other in ipairs(tabs) do
+            if other.quietIcon and not other.icon then rowTools.setTabIcon(other, other.quietIcon) end
+        end
+    end
+
+    function UI:addTab(name, catObj, tOpts)
         name = tostring(name)
         local btn = make("TextButton", { Size = UDim2.new(1, 0, 0, isTouchOnly and 36 or 32), BackgroundColor3 = THEME.PillBg, BackgroundTransparency = 1, BorderSizePixel = 0, Text = "", AutoButtonColor = false, LayoutOrder = nextNavOrder() }, SideList)
         addCorner(btn, RADIUS.md)
         local category = (type(catObj) == "table" and catObj.items) and catObj or nil
         if category then
             table.insert(category.items, btn)
+            if category.order then btn.LayoutOrder = category.order + #category.items end -- under its own category, whatever was added in between
             btn.Visible = category.expanded ~= false
         end
         local lbl = make("TextLabel", { Size = UDim2.new(1, -18, 1, 0), Position = UDim2.fromOffset(10, 0), BackgroundTransparency = 1, Text = name, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, TextColor3 = THEME.TextSecondary, Font = Enum.Font.BuilderSansMedium, TextSize = FONT.title }, btn)
@@ -2687,6 +2908,7 @@ function CoolGUI.new(opts)
 
         local tabObj = { name = name, btn = btn, label = lbl, page = page, category = category, stroke = addStroke(btn, THEME.BorderSoft, 1, 1) }
         table.insert(tabs, tabObj)
+        rowTools.chooseTabIcon(tabObj, tOpts or {})
 
         btn.Activated:Connect(function() selectTab(tabObj) end)
         btn.MouseEnter:Connect(function() if activeTab ~= tabObj then tween(btn, { BackgroundColor3 = THEME.RowHover, BackgroundTransparency = 0.3 }) end end)
@@ -2697,6 +2919,7 @@ function CoolGUI.new(opts)
         local pageApi = { frame = page }
         tabOf[pageApi] = tabObj
         function pageApi:select() selectTab(tabObj) end
+        function pageApi:setIcon(icon) rowTools.chooseTabIcon(tabObj, { icon = icon or "" }) end
         function pageApi:registerSearchItem(spec)
             if type(spec) ~= "table" then return end
             UI:registerSearchItem({
@@ -2840,6 +3063,7 @@ function CoolGUI.new(opts)
 
                 local function setVisual(val)
                     state = (val == true)
+                    rowTools.keysChanged()
                     tween(trackBg, { BackgroundColor3 = state and THEME.ToggleOn or THEME.ToggleOff }, 0.15)
                     tween(knob, { Position = state and ON_POS or OFF_POS }, 0.15)
                 end
@@ -2855,7 +3079,7 @@ function CoolGUI.new(opts)
                     return state
                 end
                 hit.Activated:Connect(flip)
-                local getKey, setKey = rowTools.addToggleKey(rowOf[row], title, trackBg, hit, tOpts and tOpts.key or nil, flip)
+                local getKey, setKey = rowTools.addToggleKey(rowOf[row], title, trackBg, hit, tOpts and tOpts.key or nil, flip, function() return state end)
 
                 registerFlag(flag, { kind = "toggle", default = initVal, get = function() return state end, apply = function(v) if type(v) == "boolean" then setAndApply(v) end end })
                 return withRow(row, { row = row, get = function() return state end, set = setVisual, setAndApply = setAndApply, getKey = getKey, setKey = setKey })
@@ -3071,14 +3295,16 @@ function CoolGUI.new(opts)
                 local w = 96
                 local isToggleKey = kOpts.isToggleKey == true or title == "Toggle UI Key"
                 local entry = { key = defaultKey, callback = onPressed, onRelease = (kOpts.mode == "hold" and kOpts.onRelease or nil), label = title }
-                if onPressed or entry.onRelease then table.insert(keybindListeners, entry) end
+                if onPressed or entry.onRelease then table.insert(keybindListeners, entry); rowTools.keysChanged() end
                 local btn, stroke = makePillButton(makeRow(title, desc, w + 20), UDim2.fromOffset(w, 30), UDim2.new(1, -(w + 14), 0.5, -15), keyName(defaultKey), "default")
                 btn.Destroying:Connect(function() -- a removed row must not keep reacting to its key
                     local i = table.find(keybindListeners, entry)
                     if i then table.remove(keybindListeners, i) end
+                    rowTools.keysChanged()
                 end)
                 local function setKey(kc)
                     entry.key = kc; btn.Text = keyName(kc)
+                    rowTools.keysChanged()
                 end
                 local function changeKey(kc)
                     setKey(kc)
@@ -3381,8 +3607,9 @@ function CoolGUI.new(opts)
                     if ok then UI:setStatus("Saved: " .. res, "success") end
                 end },
                 { text = "Load", style = "accent", width = 52, callback = function()
+                    local before = UI:snapshotConfig()
                     local ok, res = UI:loadConfig(nameInput.get())
-                    notify(ok and "Config Loaded" or "Load Failed", ok and ("Loaded profile '" .. res .. "'.") or res, ok and "info" or "danger")
+                    notify(ok and "Config Loaded" or "Load Failed", ok and ("Loaded profile '" .. res .. "'.") or res, ok and "info" or "danger", ok and 8 or nil, ok and rowTools.undo(before) or nil)
                     if ok then UI:setStatus("Loaded: " .. res, "success") end
                 end },
                 { text = "Del", style = "danger", width = 52, onCreated = function(b)
@@ -3393,8 +3620,9 @@ function CoolGUI.new(opts)
                 end },
                 { text = "Reset", style = "default", width = 52, callback = function()
                     UI:confirm("Reset Settings?", "This restores all flagged controls back to their default values.", function()
+                        local before = UI:snapshotConfig()
                         UI:resetConfig()
-                        notify("Config Reset", "Restored all flagged settings to defaults.", "info")
+                        notify("Config Reset", "Restored all flagged settings to defaults.", "info", 8, rowTools.undo(before))
                         UI:setStatus("Settings reset")
                     end, { confirmText = "Reset", style = "danger" })
                 end },
@@ -3407,8 +3635,9 @@ function CoolGUI.new(opts)
                 end },
                 { text = "Import", style = "default", width = 62, callback = function()
                     UI:prompt("Import Config", "Paste JSON config...", function(txt)
+                        local before = UI:snapshotConfig()
                         local ok, res = UI:importConfig(txt)
-                        notify(ok and "Config Imported" or "Import Failed", res, ok and "success" or "danger")
+                        notify(ok and "Config Imported" or "Import Failed", res, ok and "success" or "danger", ok and 8 or nil, ok and rowTools.undo(before) or nil)
                     end, { confirmText = "Import", style = "accent", message = "Applies saved settings from a JSON string." })
                 end },
             })
@@ -3444,7 +3673,12 @@ function CoolGUI.new(opts)
                 UI:setToggleKey(kc)
                 notify("Keybind Updated", kc and ("Toggle key set to " .. keyName(kc)) or "Toggle key cleared (use floating pill to restore).", "info")
             end, nil, "toggleKey", { isToggleKey = true })
+            local keyListToggle = nil
+            if not isTouchOnly then
+                keyListToggle = uiGroup:addToggle("Key List", "Shows your keys over the game, and which toggles are on.", cfg.KeyList, function(on) UI:setKeyList(on) end)
+            end
             local function sync()
+                if keyListToggle then keyListToggle.set(cfg.KeyList) end
                 themeDrop.set(table.find(THEME_NAMES, activeThemeName) or 1)
                 scaleSlider.set(uiScale * 100)
                 toggleKeybind.set(UI:getToggleKey())
@@ -3476,6 +3710,89 @@ function CoolGUI.new(opts)
         return pageApi
     end
 
+    -- Home page: who is playing, live numbers, the Discord invite and what changed
+    function UI:addHomeTab(hOpts)
+        hOpts = hOpts or {}
+        local before = navOrder
+        local home = UI:addTab(hOpts.title or "Home", nil, { icon = hOpts.icon, quietIcon = "home" })
+        navOrder = before -- it sits above the categories, so the first one needs no extra air
+        rowTools.homeTab = tabOf[home]
+        rowTools.homeTab.btn.LayoutOrder = -2
+        rowTools.paintTopGap()
+
+        local card = home:addGroup("")
+        local hello = card:addRow("", nil, 0, 56).row
+        local avatar = make("ImageLabel", { Name = "Avatar", Size = UDim2.fromOffset(44, 44), Position = UDim2.new(0, 14, 0.5, -22), BackgroundColor3 = THEME.InputBg, BorderSizePixel = 0, Image = "rbxthumb://type=AvatarHeadShot&id=" .. LocalPlayer.UserId .. "&w=150&h=150" }, hello)
+        addCorner(avatar, RADIUS.pill); addStroke(avatar, "BorderSoft", 1); bindSurface(avatar, "BackgroundColor3", "InputBg")
+        make("TextLabel", { Size = UDim2.new(1, -86, 0, 20), Position = UDim2.new(0, 72, 0.5, -20), BackgroundTransparency = 1, Text = "Welcome, " .. LocalPlayer.DisplayName, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, TextColor3 = THEME.TextPrimary, Font = Enum.Font.BuilderSansBold, TextSize = FONT.modal }, hello)
+        local under = make("TextLabel", { Size = UDim2.new(1, -86, 0, 16), Position = UDim2.new(0, 72, 0.5, 2), BackgroundTransparency = 1, Text = "@" .. LocalPlayer.Name, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, TextColor3 = THEME.TextSecondary, Font = Enum.Font.BuilderSans, TextSize = FONT.body }, hello)
+        attachTooltip(under)
+        task.spawn(function() -- asks Roblox for the game's name, which takes a moment
+            local ok, info = pcall(function() return game:GetService("MarketplaceService"):GetProductInfo(game.PlaceId) end)
+            if ok and type(info) == "table" and type(info.Name) == "string" and not isTornDown then under.Text ..= "  •  " .. info.Name end
+        end)
+
+        local stats = card:addStatGrid({ { id = "fps", label = "FPS" }, { id = "ping", label = "Ping" }, { id = "time", label = "In this server" } }, 3)
+        local conn, frames, since = nil, 0, 0
+        local function update(fps)
+            local okPing, ping = pcall(function() return game:GetService("Stats").Network.ServerStatsItem["Data Ping"]:GetValue() end) -- the number Roblox shows
+            if not okPing then okPing, ping = pcall(function() return LocalPlayer:GetNetworkPing() * 1000 end) end
+            local t = math.floor(workspace.DistributedGameTime)
+            stats.set("ping", okPing and (math.floor(ping + 0.5) .. " ms") or "--")
+            stats.set("time", t >= 3600 and string.format("%dh %02dm", t // 3600, t % 3600 // 60) or string.format("%dm %02ds", t // 60, t % 60))
+            if fps then stats.set("fps", fps) end
+        end
+        local function sync() -- counts frames only while the page can be seen
+            local seen = home.frame.Visible and Root.Visible and not isTornDown
+            if not seen and conn then conn:Disconnect(); conn = nil end
+            if not seen or conn then return end
+            frames, since = 0, os.clock()
+            update()
+            conn = RunService.RenderStepped:Connect(function()
+                frames += 1
+                local passed = os.clock() - since
+                if passed < 1 then return end
+                update(math.floor(frames / passed + 0.5))
+                frames, since = 0, os.clock()
+            end)
+        end
+        home.frame:GetPropertyChangedSignal("Visible"):Connect(sync)
+        Root:GetPropertyChangedSignal("Visible"):Connect(sync)
+        table.insert(unloadHooks, function() if conn then conn:Disconnect(); conn = nil end end)
+        sync()
+
+        if hOpts.discord then
+            local link = tostring(hOpts.discord)
+            card:addButton("Discord", string.gsub(link, "^https?://", ""), "Copy Invite", function()
+                local ok = fsClipboard ~= nil and pcall(fsClipboard, link)
+                notify(ok and "Invite Copied" or "Discord Invite", ok and "Paste it in your browser or in Discord." or link, ok and "success" or "info", ok and 3.5 or 10, { log = false })
+            end, "accent")
+        end
+        local news = type(hOpts.news) == "string" and { hOpts.news } or hOpts.news
+        if news and #news > 0 then
+            local lines = {}
+            for i, text in ipairs(news) do lines[i] = (#news > 1 and "•  " or "") .. tostring(text) end
+            home:addGroup(hOpts.newsTitle or "What's New"):addLabel(table.concat(lines, "\n"))
+        end
+        return home
+    end
+
+    -- First start: how to get around, in one toast. It comes back on the next two starts unless "Got it" is clicked.
+    if cfg.Tips and fsWrite and cfg.TipsShown < 3 then
+        task.delay(1.5, function()
+            if isTornDown or not Root.Visible or not rowTools.anyRow then return end
+            local tips = {}
+            if cfg.ToggleKey and not isTouchOnly then table.insert(tips, keyName(cfg.ToggleKey) .. " hides and shows this window.") end
+            if search.box then table.insert(tips, "The box at the top searches every tab.") end
+            if cfg.Favorites then table.insert(tips, "The star next to a title pins that row to Favorites.") end
+            if cfg.ToggleKeys and rowTools.anyToggle and not isTouchOnly then table.insert(tips, "Right-click a toggle to give it a key.") end
+            if #tips == 0 then return end
+            cfg.TipsShown += 1
+            writeMeta()
+            notify("Good to Know", table.concat(tips, "\n"), "info", 20, { log = false, actionText = "Got it", onAction = function() cfg.TipsShown = 3; writeMeta() end })
+        end)
+    end
+
     -- Teardown (Close button, UI:destroy(), starting the same hub again, or the ScreenGui being removed)
     teardownAll = function(alreadyDestroying)
         if isTornDown then return end
@@ -3495,5 +3812,9 @@ function CoolGUI.new(opts)
 
     return UI
 end
+
+CoolGUI.Icons = {} -- the names UI:addTab() accepts
+for name in pairs(ICONS) do table.insert(CoolGUI.Icons, name) end
+table.sort(CoolGUI.Icons)
 
 return CoolGUI
