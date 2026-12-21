@@ -36,6 +36,8 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/mai
 - **Stat Grid Card** (`group:addStatGrid`) — clean inset 1–3 column live dashboard tiles
 - **Hover Tooltips** — only pops up when a row title/description is truncated
 - **Built-in Config Manager** (`tab:addConfigGroup()`) — JSON profiles with Save / Load / **two-click Delete** / **confirmed Reset**, safe Auto-Load validation, and duplicate-flag warnings in Output
+- **Safe Mounting & Lifecycle** — Auto-mounts `gethui() → CoreGui → PlayerGui` (with `protect_gui`), wraps user callbacks with error guard + rate-limited toasts, exposes `UI.Capabilities`, and provides `UI:track()`, `UI:loop()`, `UI:onUnload()`, and `UI:isAlive()`
+- **Unified `Escape` Priority** — `Keybind capture → Confirm modal → Dropdown → Search bar`
 - Clean teardown on re-execute (`_CoolGUI_Teardown`) so duplicate windows and listeners don't pile up
 
 ## Using `library.lua` in a New Script
@@ -51,9 +53,11 @@ local UI = CoolGUI.new({
     theme          = "obsidian", -- obsidian | void | carbon | midnight | slate
     configFolder   = "MyScript", -- keeps configs separate per script
     toggleKey      = Enum.KeyCode.RightShift,
+    mount          = "auto",     -- auto | gethui | coregui | playergui
     search         = true,
     floatingToggle = true,
     saveWindow     = true,
+    notifyErrors   = true,
 })
 
 local cat   = UI:addCategory("Main")
@@ -94,6 +98,12 @@ UI:setToggleKey(Enum.KeyCode.Insert)
 UI:toggle()
 UI:setVisible(false)
 UI:applyAutoLoad() -- call once at the end after creating all controls
+
+-- Safe lifecycle & executor helpers
+local loop = UI:loop(0.5, function(dt) end) -- auto-stops when GUI unloads
+UI:onUnload(function() end)                -- runs cleanup on close/re-execute
+UI:track(connection)                       -- auto-disconnects on unload
+print(UI.MountTarget, UI.Capabilities.files, UI.Capabilities.clipboard)
 UI:destroy()
 ```
 

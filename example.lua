@@ -7,14 +7,16 @@ local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qrypt
 local UI = CoolGUI.new({
     title          = "Cool GUI",
     subtitle       = "Template",
-    version        = "v2.2",
+    version        = "v2.3",
     glyph          = "C",
     theme          = "obsidian", -- obsidian | void | carbon | midnight | slate
     configFolder   = "CoolGUI",
     toggleKey      = Enum.KeyCode.RightShift,
+    mount          = "auto",     -- auto (gethui -> CoreGui -> PlayerGui)
     search         = true,       -- built-in search bar at top of content sheet
     floatingToggle = true,       -- draggable reopen pill when hidden (position saved)
     saveWindow     = true,       -- remembers window position, size & theme
+    notifyErrors   = true,       -- surfaces callback errors as danger toasts
 })
 
 local catMain  = UI:addCategory("Main")
