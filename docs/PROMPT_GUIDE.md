@@ -1,17 +1,18 @@
 # Cool GUI — Prompt Guide
 
-Copy-paste prompts built for starting and growing Roblox scripts on top of **Cool GUI (`v3.0`)**.
+Copy-paste prompts built for starting and growing Roblox scripts on top of **Cool GUI (`v3.1`)** while keeping token usage low.
 
 ---
 
-## 1. Start a brand-new script
+## 1. Start a brand-new script (minimum tokens)
 
-> Build a Roblox script for `[GAME NAME]` using my **Cool GUI v3.0** library:
-> - Load `https://raw.githubusercontent.com/Qryptic0/cool-gui/refs/tags/v3.0/library.lua` via `loadstring`.
-> - Reference `docs/API.md` and `example.lua` in `Qryptic0/cool-gui` for the exact API.
+> Build a Roblox script for `[GAME NAME]` using my **Cool GUI v3.1** library:
+> - Load `https://raw.githubusercontent.com/Qryptic0/cool-gui/refs/tags/v3.1/library.lua` via `loadstring`.
+> - Read **only** `docs/AI_CHEATSHEET.md` (not `library.lua`) to save tokens.
 > - Set a unique `configFolder = "[GameName]"`, `theme = "obsidian"`, and organize tabs under `Main`, `World`, and `Misc`.
-> - Add a `flag` to every setting that should save, put `tabMisc:addConfigGroup("Configs", true)` under `Misc -> Settings`, and call `UI:applyAutoLoad()` at the bottom.
-> - Always use `UI:loop(interval, fn)`, `UI:track(conn)`, and `UI:onUnload(fn)` so unloading cleans everything up.
+> - Use `tabMisc:addSettingsPreset()` for `Misc -> Settings` and call `UI:applyAutoLoad()` at the bottom.
+> - Wrap loops/events/cleanup in `UI:loop()`, `UI:track()`, and `UI:onUnload()`.
+> - Load optional `addons/` (`webhook.lua`, `serverhop.lua`, `anti_afk.lua`) only if needed.
 > - Always give me a quick `loadstring` when you push changes.
 
 ---
@@ -34,7 +35,7 @@ Copy-paste prompts built for starting and growing Roblox scripts on top of **Coo
 ## 4. Keep an older script safe from updates
 
 > Pin the Cool GUI `loadstring` URL in this script to the tagged release:
-> `https://raw.githubusercontent.com/Qryptic0/cool-gui/refs/tags/v3.0/library.lua`
+> `https://raw.githubusercontent.com/Qryptic0/cool-gui/refs/tags/v3.1/library.lua`
 > so future updates on `main` never break this script.
 
 ---

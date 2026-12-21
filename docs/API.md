@@ -1,6 +1,6 @@
-# Cool GUI — API Reference (`v3.0`)
+# Cool GUI — API Reference (`v3.1`)
 
-Quick, token-friendly reference for `library.lua` so scripts (and AI assistants) can use every feature without reading the full source file.
+Quick reference for `library.lua` and optional `addons/`. *(AI agents: read the shorter [`AI_CHEATSHEET.md`](AI_CHEATSHEET.md) instead to save tokens!)*
 
 ## Loading
 
@@ -8,8 +8,8 @@ Quick, token-friendly reference for `library.lua` so scripts (and AI assistants)
 -- Latest main (cache-busted)
 local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/main/library.lua?t=" .. os.time()))()
 
--- Pinned v3.0 release (never breaks when main updates)
-local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/refs/tags/v3.0/library.lua"))()
+-- Pinned v3.1 release (never breaks when main updates)
+local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/refs/tags/v3.1/library.lua"))()
 ```
 
 ---
@@ -101,6 +101,16 @@ local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qrypt
   - `tab:setBadge(text, style?)` — `style`: `"default"` \| `"accent"` \| `"success"` \| `"warning"` \| `"danger"` (`""` hides)
   - `tab:addGroup(title?, defaultExpanded?) -> group`
   - `tab:addConfigGroup(title?, defaultExpanded?) -> group` *(drop-in Profile / Save / Load / Two-click Del / Confirmed Reset / Export / Import / Auto-Load card)*
+  - `tab:addSettingsPreset(opts?) -> { interfaceGroup, configGroup, themeDropdown, scaleSlider, toggleKeybind }` — `opts`: `{ title?, configTitle?, toastPreview?, configs?, onTheme? }`
+
+---
+
+## Optional Add-ons (`addons/`)
+
+Loaded separately so `library.lua` stays lean:
+- **`addons/webhook.lua`** — `Webhook.new(url, { minInterval, username }):send(title, desc, fields, { kind, waitForId, footer })` / `:edit(msgId, ...)` / `:setUrl(url)`
+- **`addons/serverhop.lua`** — `ServerHop.hop({ maxPlayers, sort, excludeCurrent, placeId, autoExecUrl })` / `ServerHop.rejoin({ autoExecUrl })`
+- **`addons/anti_afk.lua`** — `AntiAFK.enable(UI)` (auto-tracks via `UI:track`)
 
 ---
 

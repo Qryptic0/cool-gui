@@ -2,6 +2,13 @@
 
 All notable changes to **Cool GUI** are documented here.
 
+## v3.1 (Wave 5 — Presets, Add-ons, Real Luau CI & Token Efficiency)
+- Added one-line `tab:addSettingsPreset(opts)` (Theme, UI Scale, Toggle Key, optional Toast Preview, Window Actions, and Configs). Shrunk `example.lua` to `84` lines.
+- Added ultra-compact **`docs/AI_CHEATSHEET.md`** (~40 lines) so AI agents spend ~90% fewer tokens than reading `library.lua`.
+- Added optional standalone add-ons kept out of core `library.lua`: `addons/webhook.lua`, `addons/serverhop.lua`, and `addons/anti_afk.lua`.
+- Upgraded `.github/workflows/check.yml` to run the real **`luau-compile`** parser across all `*.lua` and `addons/*.lua` files.
+- Published pinned git tag & GitHub release `v3.1`.
+
 ## v3.0 (Wave 4 — Flagship Starter Pack)
 - Added `docs/API.md` (token-friendly full API reference).
 - Added `docs/PROMPT_GUIDE.md` (copy-paste prompts for new scripts & updates).

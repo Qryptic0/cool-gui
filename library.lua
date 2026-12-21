@@ -1,4 +1,4 @@
--- Cool GUI Library (v3.0)
+-- Cool GUI Library (v3.1)
 -- Minimal, polished Dark Glass UI library for Roblox scripts.
 -- API & guide: https://github.com/Qryptic0/cool-gui
 --
@@ -137,7 +137,7 @@ function CoolGUI.new(opts)
         ConfigFolder   = opts.configFolder or opts.guiName or "CoolGUI",
         Title          = opts.title or "Cool GUI",
         Subtitle       = opts.subtitle or "Template",
-        Version        = opts.version or "v3.0",
+        Version        = opts.version or "v3.1",
         ConfigVersion  = opts.configVersion or 1,
         PerPlace       = (opts.perPlace == true),
         AutoSave       = (opts.autoSave == true),
@@ -2371,6 +2371,38 @@ function CoolGUI.new(opts)
                 autoToggle.set(autoLoadEnabled)
             end)
             return cfgGroup
+        end
+
+        function pageApi:addSettingsPreset(sOpts)
+            sOpts = sOpts or {}
+            local uiGroup = pageApi:addGroup(sOpts.title or "Interface", true)
+            local themeDrop = uiGroup:addDropdown("Theme", "Switch dark shades across the entire GUI.", THEME_NAMES, table.find(THEME_NAMES, activeThemeName) or 1, function(name)
+                UI:setTheme(name)
+                UI:setStatus("Theme: " .. name)
+                if sOpts.onTheme then safeCall("onTheme", sOpts.onTheme, name) end
+            end, "uiTheme")
+            local scaleSlider = uiGroup:addSlider("UI Scale", "Resize the whole interface (right-click to reset).", 75, 130, math.floor(uiScale * 100 + 0.5), function(pct)
+                UI:setScale(pct / 100)
+            end, { step = 5, suffix = "%" })
+            local toggleKeybind = uiGroup:addKeybind("Toggle UI Key", "Click to rebind (Esc / Backspace clears).", UI:getToggleKey(), function(kc)
+                UI:setToggleKey(kc)
+                notify("Keybind Updated", kc and ("Toggle key set to " .. kc.Name) or "Toggle key cleared (use floating pill to restore).", "info")
+            end, nil, "toggleKey")
+            if sOpts.toastPreview then
+                uiGroup:addButtonRow("Toast Preview", "Test glass toast notification styles.", {
+                    { text = "Info",  style = "default", callback = function() notify("Info", "Neutral notification.", "info") end },
+                    { text = "OK",    style = "success", callback = function() notify("Success", "Everything worked.", "success") end },
+                    { text = "Warn",  style = "warning", callback = function() notify("Warning", "Heads up.", "warning") end },
+                    { text = "Error", style = "danger",  callback = function() notify("Error", "Something failed.", "danger") end },
+                })
+            end
+            uiGroup:addButtonRow("Window Actions", "Quick UI controls.", {
+                { text = "Center", style = "default", callback = function() UI:resetWindow() end },
+                { text = "Hide",   style = "default", callback = function() UI:setVisible(false) end },
+                { text = "Unload", style = "danger",  callback = function() UI:destroy() end },
+            })
+            local cfgGroup = (sOpts.configs ~= false) and pageApi:addConfigGroup(sOpts.configTitle or "Configs", true) or nil
+            return { interfaceGroup = uiGroup, configGroup = cfgGroup, themeDropdown = themeDrop, scaleSlider = scaleSlider, toggleKeybind = toggleKeybind }
         end
 
         return pageApi
