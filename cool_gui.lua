@@ -15,6 +15,7 @@ if not game:IsLoaded() then
     pcall(function() game.Loaded:Wait() end)
 end
 
+local HttpService = game:GetService("HttpService")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -113,18 +114,19 @@ local CoolGUI = { Themes = THEMES }
 function CoolGUI.new(opts)
     opts = opts or {}
     local cfg = {
-        GuiName   = opts.guiName or "CoolGUI",
-        Title     = opts.title or "Cool GUI",
-        Subtitle  = opts.subtitle or "Template",
-        Version   = opts.version or "v1.1",
-        Glyph     = opts.glyph or "C",
-        ToggleKey = opts.toggleKey or Enum.KeyCode.RightShift,
-        Width     = opts.width or 684,
-        Height    = opts.height or 512,
-        MinWidth  = opts.minWidth or 500,
-        MinHeight = opts.minHeight or 340,
-        Status    = opts.status or "Ready",
-        Theme     = opts.theme or "obsidian",
+        GuiName      = opts.guiName or "CoolGUI",
+        ConfigFolder = opts.configFolder or opts.guiName or "CoolGUI",
+        Title        = opts.title or "Cool GUI",
+        Subtitle     = opts.subtitle or "Template",
+        Version      = opts.version or "v1.2",
+        Glyph        = opts.glyph or "C",
+        ToggleKey    = opts.toggleKey or Enum.KeyCode.RightShift,
+        Width        = opts.width or 684,
+        Height       = opts.height or 512,
+        MinWidth     = opts.minWidth or 540,
+        MinHeight    = opts.minHeight or 340,
+        Status       = opts.status or "Ready",
+        Theme        = opts.theme or "obsidian",
     }
 
     local THEME = buildTheme(cfg.Theme)
@@ -1045,7 +1047,227 @@ function CoolGUI.new(opts)
 
     local tabs, activeTab = {}, nil
 
+    -- === CONFIG PERSISTENCE (JSON profiles in executor workspace) ===
+    local fsWrite  = (type(writefile) == "function" and writefile) or (type(globalEnv.writefile) == "function" and globalEnv.writefile) or nil
+    local fsRead   = (type(readfile) == "function" and readfile) or (type(globalEnv.readfile) == "function" and globalEnv.readfile) or nil
+    local fsIsFile = (type(isfile) == "function" and isfile) or (type(globalEnv.isfile) == "function" and globalEnv.isfile) or nil
+    local fsDel    = (type(delfile) == "function" and delfile) or (type(globalEnv.delfile) == "function" and globalEnv.delfile) or nil
+    local fsIsDir  = (type(isfolder) == "function" and isfolder) or (type(globalEnv.isfolder) == "function" and globalEnv.isfolder) or nil
+    local fsMkDir  = (type(makefolder) == "function" and makefolder) or (type(globalEnv.makefolder) == "function" and globalEnv.makefolder) or nil
+    local fsList   = (type(listfiles) == "function" and listfiles) or (type(globalEnv.listfiles) == "function" and globalEnv.listfiles) or nil
+
+    local cfgDir = tostring(cfg.ConfigFolder):gsub("\\", "/"):gsub("/+$", ""):gsub("[^%w_%-/]", "_")
+    if cfgDir == "" then cfgDir = "CoolGUI" end
+    local metaPath = cfgDir .. "/_meta.json"
+    local activeProfile = "default"
+    local autoLoadEnabled = false
+    local flags = {}
+    local configListeners = {}
+
+    local function ensureDir(path)
+        if not fsMkDir then return false end
+        local built = ""
+        for seg in string.gmatch(path, "[^/]+") do
+            built = (built == "") and seg or (built .. "/" .. seg)
+            if not (fsIsDir and fsIsDir(built)) then
+                pcall(fsMkDir, built)
+            end
+        end
+        return true
+    end
+
+    local function cleanProfile(name)
+        local s = tostring(name or "default"):gsub("^%s+", ""):gsub("%s+$", "")
+        s = s:gsub("[^%w_%-]", "_"):gsub("_+", "_")
+        if s == "" or s == "_meta" then return "default" end
+        return s
+    end
+
+    local function profilePath(name)
+        return cfgDir .. "/" .. cleanProfile(name) .. ".json"
+    end
+
+    local function notifyConfigListeners()
+        for _, fn in ipairs(configListeners) do
+            pcall(fn)
+        end
+    end
+
+    local function readMeta()
+        if not (fsRead and fsIsFile and fsIsFile(metaPath)) then return end
+        local ok, raw = pcall(fsRead, metaPath)
+        if not ok or type(raw) ~= "string" then return end
+        local okDec, data = pcall(function() return HttpService:JSONDecode(raw) end)
+        if okDec and type(data) == "table" then
+            autoLoadEnabled = (data.autoLoad == true)
+            if type(data.lastProfile) == "string" and data.lastProfile ~= "" then
+                activeProfile = cleanProfile(data.lastProfile)
+            end
+        end
+    end
+
+    local function writeMeta()
+        if not fsWrite then return false end
+        ensureDir(cfgDir)
+        local okEnc, json = pcall(function()
+            return HttpService:JSONEncode({
+                autoLoad = autoLoadEnabled,
+                lastProfile = activeProfile,
+            })
+        end)
+        if not okEnc then return false end
+        local ok = pcall(fsWrite, metaPath, json)
+        return ok
+    end
+
+    readMeta()
+
+    local function registerFlag(flag, entry)
+        if type(flag) == "string" and flag ~= "" then
+            flags[flag] = entry
+        end
+    end
+
+    function UI:registerFlag(flag, getter, setter, defaultVal)
+        registerFlag(flag, {
+            kind = "custom",
+            get = getter,
+            apply = setter,
+            default = defaultVal,
+        })
+    end
+
+    function UI:getConfigFolder()
+        return cfgDir
+    end
+
+    function UI:listConfigs()
+        local out, seen = {}, {}
+        if fsList and fsIsDir and fsIsDir(cfgDir) then
+            local ok, files = pcall(fsList, cfgDir)
+            if ok and type(files) == "table" then
+                for _, fp in ipairs(files) do
+                    local base = tostring(fp):gsub("\\", "/"):match("([^/]+)%.json$")
+                    if base and base ~= "_meta" and not seen[base] then
+                        seen[base] = true
+                        table.insert(out, base)
+                    end
+                end
+            end
+        end
+        table.sort(out)
+        if #out == 0 then
+            table.insert(out, activeProfile or "default")
+        end
+        return out
+    end
+
+    function UI:saveConfig(name)
+        if not fsWrite then
+            return false, "Executor does not support saving files."
+        end
+        local prof = cleanProfile(name or activeProfile)
+        ensureDir(cfgDir)
+        local payload = {}
+        for flag, entry in pairs(flags) do
+            local ok, val = pcall(entry.get)
+            if ok then
+                payload[flag] = val
+            end
+        end
+        local okEnc, json = pcall(function() return HttpService:JSONEncode(payload) end)
+        if not okEnc then
+            return false, "Failed to encode config JSON."
+        end
+        local okWrite, err = pcall(fsWrite, profilePath(prof), json)
+        if not okWrite then
+            return false, "Write failed: " .. tostring(err)
+        end
+        activeProfile = prof
+        writeMeta()
+        notifyConfigListeners()
+        return true, prof
+    end
+
+    function UI:loadConfig(name)
+        if not (fsRead and fsIsFile) then
+            return false, "Executor does not support loading files."
+        end
+        local prof = cleanProfile(name or activeProfile)
+        local path = profilePath(prof)
+        if not fsIsFile(path) then
+            return false, "Profile '" .. prof .. "' not found."
+        end
+        local okRead, raw = pcall(fsRead, path)
+        if not okRead or type(raw) ~= "string" then
+            return false, "Failed to read '" .. prof .. "'."
+        end
+        local okDec, data = pcall(function() return HttpService:JSONDecode(raw) end)
+        if not okDec or type(data) ~= "table" then
+            return false, "Invalid JSON in '" .. prof .. "'."
+        end
+        for flag, val in pairs(data) do
+            local entry = flags[flag]
+            if entry and entry.apply then
+                pcall(entry.apply, val)
+            end
+        end
+        activeProfile = prof
+        writeMeta()
+        notifyConfigListeners()
+        return true, prof
+    end
+
+    function UI:deleteConfig(name)
+        if not (fsDel and fsIsFile) then
+            return false, "Executor does not support deleting files."
+        end
+        local prof = cleanProfile(name or activeProfile)
+        local path = profilePath(prof)
+        if not fsIsFile(path) then
+            return false, "Profile '" .. prof .. "' does not exist."
+        end
+        local ok, err = pcall(fsDel, path)
+        if not ok then
+            return false, "Delete failed: " .. tostring(err)
+        end
+        if activeProfile == prof then
+            activeProfile = "default"
+            writeMeta()
+        end
+        notifyConfigListeners()
+        return true, prof
+    end
+
+    function UI:resetConfig()
+        for _, entry in pairs(flags) do
+            if entry.apply then
+                pcall(entry.apply, entry.default)
+            end
+        end
+    end
+
+    function UI:setAutoLoad(enabled, profileName)
+        autoLoadEnabled = (enabled == true)
+        if profileName and profileName ~= "" then
+            activeProfile = cleanProfile(profileName)
+        end
+        local ok = writeMeta()
+        notifyConfigListeners()
+        return ok
+    end
+
+    function UI:applyAutoLoad()
+        if not autoLoadEnabled then return false end
+        local ok, res = UI:loadConfig(activeProfile)
+        if ok then
+            notify("Config Loaded", "Auto-loaded '" .. res .. "'.", "info", 2.8)
+        end
+        return ok, res
+    end
+
     function UI:setVisible(show) setVisible(show) end
+    function UI:toggle() setVisible(not Root.Visible) end
     function UI:notify(title, message, kind, duration) notify(title, message, kind, duration) end
 
     function UI:setStatus(text, tone)
@@ -1366,9 +1588,10 @@ function CoolGUI.new(opts)
                 syncExpanded()
             end
 
-            function groupApi:addToggle(title, desc, defaultVal, onChanged)
+            function groupApi:addToggle(title, desc, defaultVal, onChanged, flag)
                 local row = makeRow(title, desc, 72)
-                local state = (defaultVal == true)
+                local initVal = (defaultVal == true)
+                local state = initVal
 
                 local hit = make("TextButton", {
                     Size = UDim2.new(1, -8, 1, -4),
@@ -1412,15 +1635,26 @@ function CoolGUI.new(opts)
                     if onChanged then onChanged(state) end
                 end)
 
+                local function setAndApply(val)
+                    local prev = state
+                    setVisual(val)
+                    if prev ~= state and onChanged then onChanged(state) end
+                end
+
+                registerFlag(flag, {
+                    kind = "toggle",
+                    default = initVal,
+                    get = function() return state end,
+                    apply = function(val)
+                        if type(val) == "boolean" then setAndApply(val) end
+                    end,
+                })
+
                 return {
                     row = row,
                     get = function() return state end,
                     set = setVisual,
-                    setAndApply = function(val)
-                        local prev = state
-                        setVisual(val)
-                        if prev ~= state and onChanged then onChanged(state) end
-                    end,
+                    setAndApply = setAndApply,
                 }
             end
 
@@ -1461,9 +1695,10 @@ function CoolGUI.new(opts)
                 return refs
             end
 
-            function groupApi:addDropdown(title, desc, options, defaultIdx, onChanged)
+            function groupApi:addDropdown(title, desc, options, defaultIdx, onChanged, flag)
                 local list = options or {}
-                local selectedIdx = math.clamp(defaultIdx or 1, 1, math.max(1, #list))
+                local initIdx = math.clamp(defaultIdx or 1, 1, math.max(1, #list))
+                local selectedIdx = initIdx
                 local w = 144
                 local row = makeRow(title, desc, w + 20)
                 local btn = makeDropdownPill(
@@ -1484,6 +1719,42 @@ function CoolGUI.new(opts)
                     openDropdown(btn, list, function(i) return i == selectedIdx end, function(i) setIndex(i, true) end, 154, false)
                 end)
 
+                registerFlag(flag, {
+                    kind = "dropdown",
+                    default = { idx = initIdx, label = list[initIdx] and optionLabel(list[initIdx]) or "" },
+                    get = function()
+                        return { idx = selectedIdx, label = list[selectedIdx] and optionLabel(list[selectedIdx]) or "" }
+                    end,
+                    apply = function(val)
+                        local targetIdx = nil
+                        if type(val) == "table" then
+                            if type(val.label) == "string" then
+                                for i, opt in ipairs(list) do
+                                    if optionLabel(opt) == val.label then
+                                        targetIdx = i
+                                        break
+                                    end
+                                end
+                            end
+                            if not targetIdx and type(val.idx) == "number" then
+                                targetIdx = val.idx
+                            end
+                        elseif type(val) == "number" then
+                            targetIdx = val
+                        elseif type(val) == "string" then
+                            for i, opt in ipairs(list) do
+                                if optionLabel(opt) == val then
+                                    targetIdx = i
+                                    break
+                                end
+                            end
+                        end
+                        if targetIdx and list[targetIdx] then
+                            setIndex(targetIdx, true)
+                        end
+                    end,
+                })
+
                 return {
                     button = btn,
                     get = function() return list[selectedIdx], selectedIdx end,
@@ -1496,7 +1767,7 @@ function CoolGUI.new(opts)
                 }
             end
 
-            function groupApi:addMultiDropdown(title, desc, options, defaultSelected, onChanged)
+            function groupApi:addMultiDropdown(title, desc, options, defaultSelected, onChanged, flag)
                 local selected = {}
                 if type(defaultSelected) == "table" then
                     for k, v in pairs(defaultSelected) do
@@ -1509,6 +1780,17 @@ function CoolGUI.new(opts)
                         end
                     end
                 end
+
+                local function getLabels()
+                    local out = {}
+                    for _, opt in ipairs(options) do
+                        local lbl = optionLabel(opt)
+                        if selected[lbl] then table.insert(out, lbl) end
+                    end
+                    return out
+                end
+
+                local defaultLabels = getLabels()
 
                 local function getList()
                     local out = {}
@@ -1545,14 +1827,37 @@ function CoolGUI.new(opts)
                     )
                 end)
 
+                registerFlag(flag, {
+                    kind = "multiDropdown",
+                    default = defaultLabels,
+                    get = getLabels,
+                    apply = function(val)
+                        if type(val) ~= "table" then return end
+                        table.clear(selected)
+                        local valid = {}
+                        for _, opt in ipairs(options) do
+                            valid[optionLabel(opt)] = true
+                        end
+                        for _, lbl in ipairs(val) do
+                            if type(lbl) == "string" and valid[lbl] then
+                                selected[lbl] = true
+                            end
+                        end
+                        btn.Text = summary()
+                        if onChanged then onChanged(getList()) end
+                    end,
+                })
+
                 return { button = btn, get = getList }
             end
 
             function groupApi:addSlider(title, desc, minVal, maxVal, defaultVal, onChanged, sOpts)
                 local step = (sOpts and sOpts.step) or 1
                 local suffix = (sOpts and sOpts.suffix) or ""
+                local flag = sOpts and (sOpts.flag or sOpts.id)
                 local row = makeRow(title, desc, 196)
-                local value = math.clamp(defaultVal or minVal, minVal, maxVal)
+                local initVal = math.clamp(defaultVal or minVal, minVal, maxVal)
+                local value = initVal
 
                 local function fmt(v)
                     if step >= 1 then return tostring(math.floor(v + 0.5)) .. suffix end
@@ -1674,20 +1979,30 @@ function CoolGUI.new(opts)
                     valLbl.Visible = true
                 end)
 
+                registerFlag(flag, {
+                    kind = "slider",
+                    default = initVal,
+                    get = function() return value end,
+                    apply = function(val)
+                        if type(val) == "number" then apply(val, true) end
+                    end,
+                })
+
                 return {
                     get = function() return value end,
                     set = function(v) apply(v, false) end,
                 }
             end
 
-            function groupApi:addInput(title, desc, placeholder, defaultText, onSubmit)
+            function groupApi:addInput(title, desc, placeholder, defaultText, onSubmit, flag)
                 local w = 144
+                local initText = defaultText or ""
                 local row = makeRow(title, desc, w + 20)
                 local box = make("TextBox", {
                     Size = UDim2.fromOffset(w, 28),
                     Position = UDim2.new(1, -(w + 14), 0.5, -14),
                     BackgroundColor3 = THEME.InputBg,
-                    Text = defaultText or "",
+                    Text = initText,
                     PlaceholderText = placeholder or "Type here...",
                     TextXAlignment = Enum.TextXAlignment.Left,
                     TextColor3 = THEME.TextPrimary,
@@ -1704,6 +2019,19 @@ function CoolGUI.new(opts)
                 box.FocusLost:Connect(function(enterPressed)
                     if onSubmit then onSubmit(box.Text, enterPressed) end
                 end)
+
+                registerFlag(flag, {
+                    kind = "input",
+                    default = initText,
+                    get = function() return box.Text end,
+                    apply = function(val)
+                        if type(val) == "string" then
+                            box.Text = val
+                            if onSubmit then onSubmit(val, false) end
+                        end
+                    end,
+                })
+
                 return {
                     box = box,
                     get = function() return box.Text end,
@@ -1711,7 +2039,7 @@ function CoolGUI.new(opts)
                 }
             end
 
-            function groupApi:addKeybind(title, desc, defaultKey, onChanged, onPressed)
+            function groupApi:addKeybind(title, desc, defaultKey, onChanged, onPressed, flag)
                 local w = 96
                 local row = makeRow(title, desc, w + 20)
                 local entry = { key = defaultKey, callback = onPressed }
@@ -1743,16 +2071,32 @@ function CoolGUI.new(opts)
                     btn.Text = "Press key..."
                     tween(stroke, { Color = THEME.Accent, Transparency = 0 }, 0.12)
                     activeKeybindCancel = function() finish(false) end
-                    bindConn = track(UserInputService.InputBegan:Connect(function(inp, gp)
+                    bindConn = UserInputService.InputBegan:Connect(function(inp, gp)
                         if gp or inp.UserInputType ~= Enum.UserInputType.Keyboard then return end
                         if inp.KeyCode == Enum.KeyCode.Unknown then return end
-                        if inp.KeyCode == Enum.KeyCode.Escape then
+                        if inp.KeyCode == Enum.KeyCode.Escape or inp.KeyCode == Enum.KeyCode.Backspace then
                             finish(nil)
                         else
                             finish(inp.KeyCode)
                         end
-                    end))
+                    end)
                 end)
+
+                registerFlag(flag, {
+                    kind = "keybind",
+                    default = defaultKey and defaultKey.Name or "",
+                    get = function() return entry.key and entry.key.Name or "" end,
+                    apply = function(val)
+                        local kc = nil
+                        if type(val) == "string" and val ~= "" then
+                            local ok, resolved = pcall(function() return Enum.KeyCode[val] end)
+                            if ok then kc = resolved end
+                        end
+                        entry.key = kc
+                        btn.Text = keyName(kc)
+                        if onChanged then onChanged(kc) end
+                    end,
+                })
 
                 return {
                     button = btn,
@@ -1790,6 +2134,81 @@ function CoolGUI.new(opts)
             return groupApi
         end
 
+        function pageApi:addConfigGroup(headerTitle, defaultExpanded)
+            local cfgGroup = pageApi:addGroup(headerTitle or "Configs", defaultExpanded)
+            local list = UI:listConfigs()
+            local curIdx = table.find(list, activeProfile) or 1
+            local nameInput = nil
+
+            local profileDrop = cfgGroup:addDropdown("Saved Profile", "Pick a saved profile from disk.", list, curIdx, function(choice)
+                if nameInput then nameInput.set(choice) end
+            end)
+
+            nameInput = cfgGroup:addInput("Profile Name", "Name used when saving or loading.", "default", activeProfile, nil)
+
+            cfgGroup:addButtonRow("Actions", "Save or manage profile.", {
+                {
+                    text = "Save",
+                    style = "success",
+                    width = 50,
+                    callback = function()
+                        local ok, res = UI:saveConfig(nameInput.get())
+                        notify(ok and "Config Saved" or "Save Failed", ok and ("Saved profile '" .. res .. "'.") or res, ok and "success" or "danger")
+                        if ok then UI:setStatus("Saved: " .. res, "success") end
+                    end,
+                },
+                {
+                    text = "Load",
+                    style = "accent",
+                    width = 50,
+                    callback = function()
+                        local ok, res = UI:loadConfig(nameInput.get())
+                        notify(ok and "Config Loaded" or "Load Failed", ok and ("Loaded profile '" .. res .. "'.") or res, ok and "info" or "danger")
+                        if ok then UI:setStatus("Loaded: " .. res, "success") end
+                    end,
+                },
+                {
+                    text = "Del",
+                    style = "danger",
+                    width = 42,
+                    callback = function()
+                        local ok, res = UI:deleteConfig(nameInput.get())
+                        notify(ok and "Config Deleted" or "Delete Failed", ok and ("Deleted profile '" .. res .. "'.") or res, ok and "warning" or "danger")
+                    end,
+                },
+                {
+                    text = "Reset",
+                    style = "default",
+                    width = 52,
+                    callback = function()
+                        UI:resetConfig()
+                        notify("Config Reset", "Restored all flagged settings to defaults.", "info")
+                        UI:setStatus("Settings reset")
+                    end,
+                },
+            })
+
+            local autoToggle = cfgGroup:addToggle("Auto-Load on Run", "Loads the last active profile automatically on startup.", autoLoadEnabled, function(on)
+                local ok = UI:setAutoLoad(on, nameInput.get())
+                if on and not ok then
+                    notify("Auto-Load Unavailable", "Executor cannot write files.", "warning")
+                end
+            end)
+
+            local hint = fsWrite and ("Folder: " .. cfgDir .. "/  •  Only flagged controls are saved.") or "File saving unavailable in this environment."
+            cfgGroup:addLabel(hint, THEME.TextMuted)
+
+            table.insert(configListeners, function()
+                local refreshed = UI:listConfigs()
+                local idx = table.find(refreshed, activeProfile) or 1
+                profileDrop.setOptions(refreshed, idx)
+                nameInput.set(activeProfile)
+                autoToggle.set(autoLoadEnabled)
+            end)
+
+            return cfgGroup
+        end
+
         return pageApi
     end
 
@@ -1815,79 +2234,85 @@ end
 -- === 3. EXAMPLE USAGE (Main / World / Misc) ===
 -- Replace everything below this line with your own tabs and callbacks.
 local UI = CoolGUI.new({
-    title     = "Cool GUI",
-    subtitle  = "Template",
-    version   = "v1.1",
-    glyph     = "C",
-    theme     = "obsidian", -- obsidian | emerald | violet | amber | crimson
-    toggleKey = Enum.KeyCode.RightShift,
+    title        = "Cool GUI",
+    subtitle     = "Template",
+    version      = "v1.2",
+    glyph        = "C",
+    theme        = "obsidian", -- obsidian | emerald | violet | amber | crimson
+    configFolder = "CoolGUI",
+    toggleKey    = Enum.KeyCode.RightShift,
 })
 
 local catMain  = UI:addCategory("Main")
 local tabMain  = UI:addTab("General", catMain)
 
 local catWorld = UI:addCategory("World")
-local tabWorld = UI:addTab("World", catWorld)
+local tabMap   = UI:addTab("Map", catWorld)
 
 local catMisc  = UI:addCategory("Misc")
 local tabMisc  = UI:addTab("Settings", catMisc)
 
--- Main -> General
-local demoGroup = tabMain:addGroup("Controls Example", true)
-demoGroup:addToggle("Example Toggle", "Simple on/off switch.", false, function(on)
+-- Main -> General (last arg on each control is its optional config flag)
+local controlsGroup = tabMain:addGroup("Controls Example", true)
+controlsGroup:addToggle("Example Toggle", "Simple on/off switch.", false, function(on)
     UI:setStatus("Toggle: " .. (on and "ON" or "OFF"), on and "success" or "default")
-end)
-demoGroup:addButton("Example Button", "Runs a callback and fires a toast.", "Run", function()
+end, "exampleToggle")
+controlsGroup:addButton("Example Button", "Runs a callback and fires a toast.", "Run", function()
     UI:notify("Action Complete", "Button callback fired cleanly.", "success")
     UI:setStatus("Last action: Run", "success")
 end, "accent")
-demoGroup:addSlider("Example Slider", "Drag to adjust (double-click value to type).", 0, 100, 50, function(val)
+controlsGroup:addSlider("Example Slider", "Drag to adjust (double-click value to type).", 0, 100, 50, function(val)
     UI:setStatus("Slider: " .. tostring(val))
-end)
+end, { flag = "exampleSlider" })
 
-local selectGroup = tabMain:addGroup("Selections & Input", true)
-selectGroup:addDropdown("Mode", "Single-select floating dropdown.", { "Option A", "Option B", "Option C" }, 1, function(choice)
+local inputsGroup = tabMain:addGroup("Selections & Input", true)
+inputsGroup:addDropdown("Mode", "Single-select floating dropdown.", { "Option A", "Option B", "Option C" }, 1, function(choice)
     UI:setStatus("Mode: " .. choice)
-end)
-selectGroup:addMultiDropdown("Targets", "Multi-select dropdown with indicator dots.", { "One", "Two", "Three" }, { One = true }, function(list)
+end, "mode")
+inputsGroup:addMultiDropdown("Targets", "Multi-select dropdown with indicator dots.", { "One", "Two", "Three" }, { One = true }, function(list)
     UI:setStatus("Targets: " .. tostring(#list))
-end)
-selectGroup:addInput("Custom Text", "Triggers when focus leaves the box.", "Enter text...", "", function(text)
+end, "targets")
+inputsGroup:addInput("Custom Text", "Triggers when focus leaves the box.", "Enter text...", "", function(text)
     if text ~= "" then
         UI:setStatus("Input: " .. text)
     end
-end)
-selectGroup:addLabel("Tip: Replace Section 3 at the bottom of cool_gui.lua with your own script logic.")
+end, "customText")
+inputsGroup:addLabel("Tip: Replace Section 3 at the bottom of cool_gui.lua with your own script logic.")
 
--- World -> World
-local worldGroup = tabWorld:addGroup("World Example", true)
-worldGroup:addToggle("World Feature", "Placeholder toggle for world tools.", false, function(on)
+-- World -> Map
+local mapGroup = tabMap:addGroup("Map Example", true)
+mapGroup:addToggle("World Feature", "Placeholder toggle for world tools.", false, function(on)
     UI:setStatus("World: " .. (on and "ON" or "OFF"))
-end)
-worldGroup:addDropdown("Location", "Placeholder selector.", { "Spawn", "Area 1", "Area 2" }, 1, function(choice)
+end, "worldFeature")
+mapGroup:addDropdown("Location", "Placeholder selector.", { "Spawn", "Area 1", "Area 2" }, 1, function(choice)
     UI:setStatus("Location: " .. choice)
-end)
-worldGroup:addLabel("Add teleport, ESP, or map controls here.")
+end, "location")
+mapGroup:addLabel("Add teleport, ESP, or map controls here.")
 
 -- Misc -> Settings
-local miscGroup = tabMisc:addGroup("Interface", true)
-miscGroup:addKeybind("Toggle UI Key", "Click then press a key (Esc clears).", UI:getToggleKey(), function(kc)
+local interfaceGroup = tabMisc:addGroup("Interface", true)
+interfaceGroup:addKeybind("Toggle UI Key", "Click to rebind (Esc / Backspace clears).", UI:getToggleKey(), function(kc)
     UI:setToggleKey(kc)
     UI:notify("Keybind Updated", kc and ("Toggle key set to " .. kc.Name) or "Toggle key cleared.", "info")
-end)
-miscGroup:addButtonRow("Toast Preview", "Test glass toast notification styles.", {
-    { text = "Info", style = "default", callback = function() UI:notify("Info", "Neutral notification.", "info") end },
-    { text = "OK",   style = "success", callback = function() UI:notify("Success", "Everything worked.", "success") end },
-    { text = "Warn", style = "warning", callback = function() UI:notify("Warning", "Heads up.", "warning") end },
-    { text = "Err",  style = "danger",  callback = function() UI:notify("Error", "Something failed.", "danger") end },
+end, nil, "toggleKey")
+interfaceGroup:addButtonRow("Toast Preview", "Test glass toast notification styles.", {
+    { text = "Info",  style = "default", callback = function() UI:notify("Info", "Neutral notification.", "info") end },
+    { text = "OK",    style = "success", callback = function() UI:notify("Success", "Everything worked.", "success") end },
+    { text = "Warn",  style = "warning", callback = function() UI:notify("Warning", "Heads up.", "warning") end },
+    { text = "Error", style = "danger",  callback = function() UI:notify("Error", "Something failed.", "danger") end },
 })
-miscGroup:addButtonRow("Window Actions", "Quick UI controls.", {
+interfaceGroup:addButtonRow("Window Actions", "Quick UI controls.", {
     { text = "Reset",  style = "default", callback = function() UI:setStatus("Ready") end },
     { text = "Hide",   style = "default", callback = function() UI:setVisible(false) end },
     { text = "Unload", style = "danger",  callback = function() UI:destroy() end },
 })
 
-local collapsedGroup = tabMisc:addGroup("Collapsed by Default", false)
-collapsedGroup:addLabel("Pass false as the second argument to addGroup() to start a section collapsed.")
+tabMisc:addConfigGroup("Configs", true)
+
+local advancedGroup = tabMisc:addGroup("Collapsed by Default", false)
+advancedGroup:addLabel("Pass false as the second argument to addGroup() to start a section collapsed.")
+
+-- Auto-load last saved profile if enabled in Configs
+UI:applyAutoLoad()
 
 return UI
