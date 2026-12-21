@@ -1,5 +1,5 @@
 -- Cool GUI Example (Main / World / Misc)
--- Loads library.lua from GitHub (cache-busted) and builds a clean starter hub.
+-- Loads library.lua from GitHub (cache-busted) and builds a complete starter hub.
 -- Copy this file as the base for any new Roblox script.
 
 local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/main/library.lua?t=" .. os.time()))()
@@ -7,16 +7,19 @@ local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qrypt
 local UI = CoolGUI.new({
     title          = "Cool GUI",
     subtitle       = "Template",
-    version        = "v2.4",
+    version        = "v2.5",
     glyph          = "C",
     theme          = "obsidian", -- obsidian | void | carbon | midnight | slate
     configFolder   = "CoolGUI",
+    configVersion  = 1,
+    perPlace       = false,      -- true = separate configs per PlaceId
+    autoSave       = false,      -- true = debounced auto-save on change
     toggleKey      = Enum.KeyCode.RightShift,
     mount          = "auto",     -- auto (gethui -> CoreGui -> PlayerGui)
-    search         = true,       -- built-in search bar at top of content sheet
-    floatingToggle = true,       -- draggable reopen pill when hidden (position saved)
-    saveWindow     = true,       -- remembers window position, size & theme
-    notifyErrors   = true,       -- surfaces callback errors as danger toasts
+    search         = true,
+    floatingToggle = true,
+    saveWindow     = true,
+    notifyErrors   = true,
 })
 
 local catMain  = UI:addCategory("Main")
@@ -36,20 +39,29 @@ local stats = overviewGroup:addStatGrid({
     { id = "mode",   label = "Mode",   value = "Option A" },
     { id = "theme",  label = "Theme",  value = UI:getTheme() },
 }, 2)
+local progress = overviewGroup:addProgressBar("Sample Progress", "Updated by the slider below.", 50)
 
 local controlsGroup = tabMain:addGroup("Controls Example", true)
 controlsGroup:addToggle("Example Toggle", "Simple on/off switch.", false, function(on)
     stats.set("state", on and "ON" or "OFF", on and UI.Theme.SuccessText or UI.Theme.TextPrimary)
+    tabMain:setBadge(on and "ON" or "", "success")
     UI:setStatus("Toggle: " .. (on and "ON" or "OFF"), on and "success" or "default")
 end, "exampleToggle")
 controlsGroup:addButton("Example Button", "Runs a callback and fires a toast.", "Run", function()
     UI:notify("Action Complete", "Button callback fired cleanly.", "success")
     UI:setStatus("Last action: Run", "success")
 end, "accent")
-controlsGroup:addSlider("Example Slider", "Drag to adjust (double-click value to type).", 0, 100, 50, function(val)
+controlsGroup:addSlider("Example Slider", "Drag to adjust (double-click to type, right-click to reset).", 0, 100, 50, function(val)
     stats.set("slider", val)
+    progress.set(val)
     UI:setStatus("Slider: " .. tostring(val))
 end, { flag = "exampleSlider" })
+controlsGroup:addNumberBox("Step Counter", "Adjust exact numbers with -/+ or typing.", 0, 50, 5, function(val)
+    UI:setStatus("Counter: " .. tostring(val))
+end, { step = 1, flag = "stepCounter" })
+controlsGroup:addColorPicker("Highlight Color", "Pick a color with HSV & hex.", Color3.fromRGB(58, 130, 246), function(col)
+    UI:setStatus(string.format("Color: #%02X%02X%02X", math.floor(col.R * 255 + 0.5), math.floor(col.G * 255 + 0.5), math.floor(col.B * 255 + 0.5)))
+end, "highlightColor")
 
 local inputsGroup = tabMain:addGroup("Selections & Input", true)
 inputsGroup:addDropdown("Mode", "Single-select floating dropdown.", { "Option A", "Option B", "Option C" }, 1, function(choice)
@@ -60,24 +72,23 @@ inputsGroup:addMultiDropdown("Targets", "Multi-select dropdown with indicator do
     UI:setStatus("Targets: " .. tostring(#list))
 end, "targets")
 inputsGroup:addInput("Custom Text", "Triggers when focus leaves the box.", "Enter text...", "", function(text)
-    if text ~= "" then
-        UI:setStatus("Input: " .. text)
-    end
+    if text ~= "" then UI:setStatus("Input: " .. text) end
 end, "customText")
-inputsGroup:addLabel("Tip: Dropdowns with 8+ options automatically show an inline filter box.")
+inputsGroup:addBanner("Tip: Dropdowns with 8+ items auto-show a filter box. All controls above save to Configs.", "info")
 
 -- World -> Map
 local mapGroup = tabMap:addGroup("Map Example", true)
-mapGroup:addToggle("World Feature", "Placeholder toggle for world tools.", false, function(on)
-    UI:setStatus("World: " .. (on and "ON" or "OFF"))
-end, "worldFeature")
+mapGroup:addPlayerDropdown("Target Player", "Auto-updates when players join or leave.", { includeNone = true }, function(plr)
+    UI:setStatus("Player: " .. (plr and plr.Name or "None"))
+end)
 mapGroup:addDropdown("Location", "Demo of auto-search dropdown (8+ items).", {
     "Spawn", "City Center", "North Docks", "West Ridge",
     "East Plaza", "Sky Island", "Lava Zone", "Ice Cavern", "Secret Cave",
 }, 1, function(choice)
     UI:setStatus("Location: " .. choice)
 end, "location")
-mapGroup:addLabel("Add teleport, ESP, or map controls here.")
+mapGroup:addCopyRow("Copy Place ID", "Copies the current game PlaceId.", function() return tostring(game.PlaceId) end, "Copy")
+mapGroup:addBanner("Add teleport, ESP, or map controls here.", "info")
 
 -- Misc -> Settings
 local interfaceGroup = tabMisc:addGroup("Interface", true)

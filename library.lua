@@ -137,7 +137,11 @@ function CoolGUI.new(opts)
         ConfigFolder   = opts.configFolder or opts.guiName or "CoolGUI",
         Title          = opts.title or "Cool GUI",
         Subtitle       = opts.subtitle or "Template",
-        Version        = opts.version or "v2.4",
+        Version        = opts.version or "v2.5",
+        ConfigVersion  = opts.configVersion or 1,
+        PerPlace       = (opts.perPlace == true),
+        AutoSave       = (opts.autoSave == true),
+        OnMigrate      = (type(opts.onMigrate) == "function" and opts.onMigrate or nil),
         Glyph          = opts.glyph or "C",
         ToggleKey      = opts.toggleKey or Enum.KeyCode.RightShift,
         Width          = opts.width or 684,
@@ -229,6 +233,7 @@ function CoolGUI.new(opts)
     -- Config folder & _meta.json state
     local cfgDir = tostring(cfg.ConfigFolder):gsub("\\", "/"):gsub("/+$", ""):gsub("[^%w_%-/]", "_")
     if cfgDir == "" then cfgDir = "CoolGUI" end
+    if cfg.PerPlace then cfgDir = cfgDir .. "/" .. tostring(game.PlaceId) end
     local metaPath = cfgDir .. "/_meta.json"
     local activeProfile, autoLoadEnabled = "default", false
     local savedWindow, savedFloatPos, uiScale = nil, nil, math.clamp(tonumber(opts.scale) or 1, 0.75, 1.35)
@@ -1152,7 +1157,115 @@ function CoolGUI.new(opts)
         return b
     end
 
-    -- Confirm modal dialog
+    local function colorToHex(c)
+        return string.format("#%02X%02X%02X", math.floor(math.clamp(c.R, 0, 1) * 255 + 0.5), math.floor(math.clamp(c.G, 0, 1) * 255 + 0.5), math.floor(math.clamp(c.B, 0, 1) * 255 + 0.5))
+    end
+    local function hexToColor(str)
+        local h = tostring(str or ""):gsub("[#%s]+", "")
+        if #h ~= 6 then return nil end
+        local n = tonumber(h, 16)
+        if not n then return nil end
+        return Color3.fromRGB(math.floor(n / 65536) % 256, math.floor(n / 256) % 256, n % 256)
+    end
+
+    -- Floating HSV color picker overlay
+    local ColorBackdrop = make("TextButton", { Name = "ColorBackdrop", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 24, Visible = false }, ScreenGui)
+    local ColorPanel = make("Frame", { Name = "ColorPanel", Size = UDim2.fromOffset(224, 186), BackgroundColor3 = THEME.GroupBg, BorderSizePixel = 0, Visible = false, ZIndex = 25 }, ScreenGui)
+    addCorner(ColorPanel, RADIUS.md); addStroke(ColorPanel, THEME.Border, 1, THEME.BorderAlpha); addPad(ColorPanel, 10, 10, 10, 10)
+    bindSurface(ColorPanel, "BackgroundColor3", "GroupBg")
+
+    local svBox = make("TextButton", { Size = UDim2.new(1, -24, 0, 126), BackgroundColor3 = Color3.fromHSV(0, 1, 1), Text = "", AutoButtonColor = false, ZIndex = 26 }, ColorPanel)
+    addCorner(svBox, RADIUS.sm)
+    local svWhite = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 27 }, svBox)
+    addCorner(svWhite, RADIUS.sm)
+    make("UIGradient", { Transparency = NumberSequence.new(0, 1) }, svWhite)
+    local svBlack = make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BorderSizePixel = 0, ZIndex = 28 }, svBox)
+    addCorner(svBlack, RADIUS.sm)
+    make("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(1, 0) }, svBlack)
+    local svCursor = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(10, 10), BackgroundTransparency = 1, ZIndex = 29 }, svBox)
+    addCorner(svCursor, RADIUS.pill); addStroke(svCursor, Color3.new(1, 1, 1), 2, 0)
+
+    local hueBar = make("TextButton", { Size = UDim2.fromOffset(16, 126), Position = UDim2.new(1, -16, 0, 0), BackgroundColor3 = Color3.new(1, 1, 1), Text = "", AutoButtonColor = false, ZIndex = 26 }, ColorPanel)
+    addCorner(hueBar, RADIUS.sm)
+    make("UIGradient", {
+        Rotation = 90,
+        Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0.00, Color3.fromRGB(255, 0, 0)),
+            ColorSequenceKeypoint.new(0.17, Color3.fromRGB(255, 255, 0)),
+            ColorSequenceKeypoint.new(0.33, Color3.fromRGB(0, 255, 0)),
+            ColorSequenceKeypoint.new(0.50, Color3.fromRGB(0, 255, 255)),
+            ColorSequenceKeypoint.new(0.67, Color3.fromRGB(0, 0, 255)),
+            ColorSequenceKeypoint.new(0.83, Color3.fromRGB(255, 0, 255)),
+            ColorSequenceKeypoint.new(1.00, Color3.fromRGB(255, 0, 0)),
+        }),
+    }, hueBar)
+    local hueCursor = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.new(1, 4, 0, 4), Position = UDim2.fromScale(0.5, 0), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 29 }, hueBar)
+    addCorner(hueCursor, RADIUS.xs)
+
+    local cpPreview = make("Frame", { Size = UDim2.fromOffset(26, 26), Position = UDim2.new(0, 0, 1, -26), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, ZIndex = 26 }, ColorPanel)
+    addCorner(cpPreview, RADIUS.sm); addStroke(cpPreview, THEME.BorderSoft, 1)
+    local cpHexBox = makeInputBox(ColorPanel, { Size = UDim2.new(1, -34, 0, 26), Position = UDim2.new(0, 34, 1, -26), Text = "#FFFFFF", PlaceholderText = "#RRGGBB", ZIndex = 26 })
+
+    local activeColorBtn, cpState = nil, { h = 0, s = 0, v = 1, onChange = nil }
+    local function closeColorPicker()
+        ColorBackdrop.Visible, ColorPanel.Visible, activeColorBtn = false, false, nil
+    end
+    local function paintColorPicker(fire)
+        local col = Color3.fromHSV(cpState.h, cpState.s, cpState.v)
+        svBox.BackgroundColor3 = Color3.fromHSV(cpState.h, 1, 1)
+        svCursor.Position = UDim2.fromScale(cpState.s, 1 - cpState.v)
+        hueCursor.Position = UDim2.fromScale(0.5, cpState.h)
+        cpPreview.BackgroundColor3 = col
+        cpHexBox.Text = colorToHex(col)
+        if fire and cpState.onChange then cpState.onChange(col) end
+    end
+    local cpDragMode = nil
+    local function updateCP(pos)
+        if cpDragMode == "sv" then
+            cpState.s = math.clamp((pos.X - svBox.AbsolutePosition.X) / math.max(1, svBox.AbsoluteSize.X), 0, 1)
+            cpState.v = 1 - math.clamp((pos.Y - svBox.AbsolutePosition.Y) / math.max(1, svBox.AbsoluteSize.Y), 0, 1)
+            paintColorPicker(true)
+        elseif cpDragMode == "hue" then
+            cpState.h = math.clamp((pos.Y - hueBar.AbsolutePosition.Y) / math.max(1, hueBar.AbsoluteSize.Y), 0, 1)
+            paintColorPicker(true)
+        end
+    end
+    svBox.InputBegan:Connect(function(inp)
+        if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then cpDragMode = "sv"; updateCP(inp.Position) end
+    end)
+    hueBar.InputBegan:Connect(function(inp)
+        if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then cpDragMode = "hue"; updateCP(inp.Position) end
+    end)
+    track(UserInputService.InputChanged:Connect(function(inp)
+        if cpDragMode and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then updateCP(inp.Position) end
+    end))
+    track(UserInputService.InputEnded:Connect(function(inp)
+        if cpDragMode and (inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch) then cpDragMode = nil end
+    end))
+    cpHexBox.FocusLost:Connect(function(enter)
+        if enter then
+            local c = hexToColor(cpHexBox.Text)
+            if c then cpState.h, cpState.s, cpState.v = c:ToHSV(); paintColorPicker(true) else cpHexBox.Text = colorToHex(Color3.fromHSV(cpState.h, cpState.s, cpState.v)) end
+        end
+    end)
+    ColorBackdrop.Activated:Connect(closeColorPicker)
+
+    local function openColorPicker(anchorBtn, curColor, onChange)
+        if activeColorBtn == anchorBtn and ColorPanel.Visible then closeColorPicker(); return end
+        closeDropdown(); hideTooltip()
+        activeColorBtn, cpState.onChange = anchorBtn, onChange
+        cpState.h, cpState.s, cpState.v = curColor:ToHSV()
+        paintColorPicker(false)
+        local gp, gs = ScreenGui.AbsolutePosition, ScreenGui.AbsoluteSize
+        local pw, ph = 224, 186
+        local ax = math.clamp(anchorBtn.AbsolutePosition.X + anchorBtn.AbsoluteSize.X - pw, gp.X + 6, gp.X + gs.X - pw - 6)
+        local ay = anchorBtn.AbsolutePosition.Y + anchorBtn.AbsoluteSize.Y + 6
+        if ay + ph > gp.Y + gs.Y - 6 then ay = math.max(gp.Y + 6, anchorBtn.AbsolutePosition.Y - ph - 6) end
+        ColorPanel.Position = UDim2.fromOffset(math.floor(ax - gp.X), math.floor(ay - gp.Y))
+        ColorBackdrop.Visible, ColorPanel.Visible = true, true
+    end
+
+    -- Confirm modal & Prompt input modal
     local ConfirmBackdrop = make("TextButton", { Name = "ConfirmBackdrop", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, Visible = false, ZIndex = 60 }, ScreenGui)
     local ConfirmCard = make("Frame", { Name = "ConfirmCard", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(320, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = THEME.GroupBg, BorderSizePixel = 0, Visible = false, ZIndex = 61 }, ScreenGui)
     addCorner(ConfirmCard, 12); addStroke(ConfirmCard, THEME.Border, 1, THEME.BorderAlpha); addPad(ConfirmCard, 16, 18, 16, 18)
@@ -1181,15 +1294,46 @@ function CoolGUI.new(opts)
         if cb then safeCall("confirm", cb) end
     end)
 
+    -- Text prompt modal dialog (matches ConfirmCard)
+    local PromptBackdrop = make("TextButton", { Name = "PromptBackdrop", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, Visible = false, ZIndex = 60 }, ScreenGui)
+    local PromptCard = make("Frame", { Name = "PromptCard", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(340, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = THEME.GroupBg, BorderSizePixel = 0, Visible = false, ZIndex = 61 }, ScreenGui)
+    addCorner(PromptCard, RADIUS.xl); addStroke(PromptCard, THEME.Border, 1, THEME.BorderAlpha); addPad(PromptCard, 16, 18, 16, 18)
+    make("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }, PromptCard)
+    local promptScale = make("UIScale", {}, PromptCard)
+    bindSurface(PromptCard, "BackgroundColor3", "GroupBg")
+    local promptTitleLbl = make("TextLabel", { Size = UDim2.new(1, 0, 0, 20), BackgroundTransparency = 1, Text = "", TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = THEME.TextPrimary, Font = Enum.Font.BuilderSansBold, TextSize = FONT.modal, LayoutOrder = 1, ZIndex = 62 }, PromptCard)
+    local promptMsgLbl = make("TextLabel", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Text = "", TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true, TextColor3 = THEME.TextSecondary, Font = Enum.Font.BuilderSans, TextSize = FONT.body, LayoutOrder = 2, Visible = false, ZIndex = 62 }, PromptCard)
+    local promptBox = makeInputBox(PromptCard, { Size = UDim2.new(1, 0, 0, 32), Text = "", PlaceholderText = "Enter text...", LayoutOrder = 3, ZIndex = 62 })
+    local promptBtnRow = make("Frame", { Size = UDim2.new(1, 0, 0, 32), BackgroundTransparency = 1, LayoutOrder = 4, ZIndex = 62 }, PromptCard)
+    make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Right, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, promptBtnRow)
+    local promptCancelBtn = makePillButton(promptBtnRow, UDim2.fromOffset(78, 30), UDim2.new(), "Cancel", "default")
+    promptCancelBtn.LayoutOrder, promptCancelBtn.ZIndex = 1, 63
+    local promptOkBtn, _, setPromptOkStyle = makePillButton(promptBtnRow, UDim2.fromOffset(88, 30), UDim2.new(), "Submit", "accent")
+    promptOkBtn.LayoutOrder, promptOkBtn.ZIndex = 2, 63
+
+    local activePromptCb = nil
+    local function closePrompt()
+        activePromptCb = nil
+        PromptBackdrop.Visible, PromptCard.Visible, PromptBackdrop.BackgroundTransparency = false, false, 1
+    end
+    local function submitPrompt()
+        local cb, val = activePromptCb, promptBox.Text
+        closePrompt()
+        if cb then safeCall("prompt", cb, val) end
+    end
+    promptCancelBtn.Activated:Connect(closePrompt)
+    PromptBackdrop.Activated:Connect(closePrompt)
+    promptOkBtn.Activated:Connect(submitPrompt)
+    promptBox.FocusLost:Connect(function(enter) if enter and PromptCard.Visible then submitPrompt() end end)
+
     -- Unified keyboard dispatcher (strict priority order eliminates listener conflicts)
     track(UserInputService.InputBegan:Connect(function(inp, gp)
         if isTornDown or inp.UserInputType ~= Enum.UserInputType.Keyboard then return end
-        if activeKeybindCancel then
-            -- Keybind capture handles its own InputBegan; swallow everything else here
-            return
-        end
+        if activeKeybindCancel then return end
         if inp.KeyCode == Enum.KeyCode.Escape then
+            if PromptCard.Visible then closePrompt(); return end
             if ConfirmCard.Visible then closeConfirm(); return end
+            if ColorPanel.Visible then closeColorPicker(); return end
             if DropdownPanel.Visible then closeDropdown(); return end
             if SearchBox and SearchBox:IsFocused() then SearchBox.Text = ""; return end
         end
@@ -1205,7 +1349,17 @@ function CoolGUI.new(opts)
         end
         for _, entry in ipairs(keybindListeners) do
             if entry.key == inp.KeyCode and entry.callback then
+                entry.held = true
                 safeCall("keybind:" .. keyName(entry.key), entry.callback, entry.key)
+            end
+        end
+    end))
+    track(UserInputService.InputEnded:Connect(function(inp)
+        if isTornDown or inp.UserInputType ~= Enum.UserInputType.Keyboard then return end
+        for _, entry in ipairs(keybindListeners) do
+            if entry.held and entry.key == inp.KeyCode then
+                entry.held = false
+                if entry.onRelease then safeCall("keybindRelease:" .. keyName(entry.key), entry.onRelease, entry.key) end
             end
         end
     end))
@@ -1244,10 +1398,21 @@ function CoolGUI.new(opts)
         return { stop = function() active = false end, running = function() return active and UI:isAlive() end }
     end
 
-    -- Config Persistence
-    local flags, configListeners = {}, {}
+    -- Config Persistence v2 (schema versioning, debounced auto-save, export/import, getFlag/setFlag)
+    local flags, configListeners, autoSaveToken = {}, {}, 0
+    local autoSaveEnabled = cfg.AutoSave
     local function notifyConfigListeners()
         for _, fn in ipairs(configListeners) do pcall(fn) end
+    end
+    local function scheduleAutoSave()
+        if not autoSaveEnabled or not fsWrite or isTornDown then return end
+        autoSaveToken += 1
+        local myTok = autoSaveToken
+        task.delay(1.5, function()
+            if not isTornDown and myTok == autoSaveToken and autoSaveEnabled then
+                UI:saveConfig(activeProfile)
+            end
+        end)
     end
     local function registerFlag(flag, entry)
         if type(flag) ~= "string" or flag == "" then return end
@@ -1260,7 +1425,57 @@ function CoolGUI.new(opts)
     function UI:registerFlag(flag, getter, setter, defaultVal)
         registerFlag(flag, { kind = "custom", get = getter, apply = setter, default = defaultVal })
     end
+    function UI:getFlag(flag)
+        local e = flags[flag]
+        if not e then return nil end
+        local ok, v = pcall(e.get)
+        return ok and v or nil
+    end
+    function UI:getFlags()
+        local out = {}
+        for f, e in pairs(flags) do
+            local ok, v = pcall(e.get)
+            if ok then out[f] = v end
+        end
+        return out
+    end
+    function UI:setFlag(flag, val)
+        local e = flags[flag]
+        if not (e and e.apply) then return false end
+        return (safeCall("setFlag:" .. flag, e.apply, val))
+    end
+    function UI:setAutoSave(enabled)
+        autoSaveEnabled = (enabled == true)
+        return autoSaveEnabled
+    end
     function UI:getConfigFolder() return cfgDir end
+    function UI:exportConfig()
+        local payload = { _version = cfg.ConfigVersion }
+        for flag, entry in pairs(flags) do
+            local ok, val = pcall(entry.get)
+            if ok then payload[flag] = val end
+        end
+        local okE, json = pcall(function() return HttpService:JSONEncode(payload) end)
+        if not okE then return false, "Failed to encode config JSON." end
+        if fsClipboard then pcall(fsClipboard, json) end
+        return true, json
+    end
+    function UI:importConfig(jsonStr)
+        local okD, data = pcall(function() return HttpService:JSONDecode(tostring(jsonStr or "")) end)
+        if not okD or type(data) ~= "table" then return false, "Invalid JSON config." end
+        local ver = tonumber(data._version) or 0
+        if ver ~= cfg.ConfigVersion and cfg.OnMigrate then
+            local okM, migrated = safeCall("onMigrate", cfg.OnMigrate, data, ver)
+            if okM and type(migrated) == "table" then data = migrated end
+        end
+        for flag, val in pairs(data) do
+            if flag ~= "_version" then
+                local entry = flags[flag]
+                if entry and entry.apply then safeCall("config:" .. flag, entry.apply, val) end
+            end
+        end
+        return true, "Imported config."
+    end
     function UI:listConfigs()
         local out, seen = {}, {}
         if fsList and fsIsDir and fsIsDir(cfgDir) then
@@ -1280,13 +1495,8 @@ function CoolGUI.new(opts)
         if not fsWrite then return false, "Executor does not support saving files." end
         local prof = cleanProfile(name or activeProfile)
         ensureDir(cfgDir)
-        local payload = {}
-        for flag, entry in pairs(flags) do
-            local ok, val = pcall(entry.get)
-            if ok then payload[flag] = val end
-        end
-        local okE, json = pcall(function() return HttpService:JSONEncode(payload) end)
-        if not okE then return false, "Failed to encode config JSON." end
+        local okE, json = UI:exportConfig()
+        if not okE then return false, json end
         local okW, err = pcall(fsWrite, profilePath(prof), json)
         if not okW then return false, "Write failed: " .. tostring(err) end
         activeProfile = prof; writeMeta(); notifyConfigListeners()
@@ -1299,12 +1509,8 @@ function CoolGUI.new(opts)
         if not fsIsFile(path) then return false, "Profile '" .. prof .. "' not found." end
         local okR, raw = pcall(fsRead, path)
         if not okR or type(raw) ~= "string" then return false, "Failed to read '" .. prof .. "'." end
-        local okD, data = pcall(function() return HttpService:JSONDecode(raw) end)
-        if not okD or type(data) ~= "table" then return false, "Invalid JSON in '" .. prof .. "'." end
-        for flag, val in pairs(data) do
-            local entry = flags[flag]
-            if entry and entry.apply then safeCall("config:" .. flag, entry.apply, val) end
-        end
+        local okI, err = UI:importConfig(raw)
+        if not okI then return false, err end
         activeProfile = prof; writeMeta(); notifyConfigListeners()
         return true, prof
     end
@@ -1375,6 +1581,89 @@ function CoolGUI.new(opts)
     end
     function UI:setToggleKey(kc) cfg.ToggleKey = kc; refreshSubtitle() end
     function UI:getToggleKey() return cfg.ToggleKey end
+    function UI:prompt(title, placeholder, onSubmit, pOpts)
+        closeDropdown(); closeColorPicker(); hideTooltip()
+        pOpts = pOpts or {}
+        promptTitleLbl.Text = tostring(title or "Input")
+        local msg = tostring(pOpts.message or "")
+        promptMsgLbl.Text, promptMsgLbl.Visible = msg, (msg ~= "")
+        promptBox.PlaceholderText = tostring(placeholder or "Enter text...")
+        promptBox.Text = tostring(pOpts.defaultText or "")
+        promptCancelBtn.Text = tostring(pOpts.cancelText or "Cancel")
+        promptOkBtn.Text = tostring(pOpts.confirmText or "Submit")
+        setPromptOkStyle(pOpts.style or "accent")
+        activePromptCb = onSubmit
+        PromptBackdrop.BackgroundTransparency, promptScale.Scale = 1, 0.94
+        PromptBackdrop.Visible, PromptCard.Visible = true, true
+        tween(PromptBackdrop, { BackgroundTransparency = 0.52 }, 0.14)
+        tween(promptScale, { Scale = 1 }, 0.16)
+        task.defer(function() if PromptCard.Visible and promptBox.Parent then promptBox:CaptureFocus() end end)
+    end
+
+    function UI:createMiniHud(items, mOpts)
+        mOpts = mOpts or {}
+        local hud = make("Frame", {
+            Name = "MiniHud", AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 30),
+            Position = mOpts.position or UDim2.fromOffset(18, 18),
+            BackgroundColor3 = THEME.ShellBg, BackgroundTransparency = THEME.ShellAlpha,
+            BorderSizePixel = 0, Active = true, Visible = (mOpts.visible ~= false), ZIndex = 34,
+        }, ScreenGui)
+        addCorner(hud, RADIUS.pill); addStroke(hud, THEME.Border, 1, THEME.BorderAlpha); addPad(hud, 0, 12, 0, 12)
+        make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }, hud)
+        bindSurface(hud, "BackgroundColor3", "ShellBg", "ShellAlpha")
+
+        local lbls = {}
+        for i, spec in ipairs(items or {}) do
+            local l = make("TextLabel", {
+                AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 18), BackgroundTransparency = 1,
+                Text = tostring(spec.label or spec.id or "") .. ": " .. tostring(spec.value or "--"),
+                TextColor3 = spec.color or THEME.TextPrimary, Font = Enum.Font.BuilderSansMedium, TextSize = FONT.caption,
+                LayoutOrder = i, ZIndex = 35,
+            }, hud)
+            lbls[spec.id or spec.label] = { lbl = l, label = tostring(spec.label or spec.id or "") }
+        end
+
+        local hDrag, hTouch, hStart, hOrig = false, false, nil, nil
+        hud.InputBegan:Connect(function(inp)
+            local m, t = inp.UserInputType == Enum.UserInputType.MouseButton1, inp.UserInputType == Enum.UserInputType.Touch
+            if not (m or t) then return end
+            hDrag, hTouch = true, t
+            hStart = m and UserInputService:GetMouseLocation() or inp.Position
+            hOrig = hud.AbsolutePosition - ScreenGui.AbsolutePosition
+        end)
+        track(UserInputService.InputChanged:Connect(function(inp)
+            if not hDrag then return end
+            local mm = (not hTouch) and inp.UserInputType == Enum.UserInputType.MouseMovement
+            local tm = hTouch and inp.UserInputType == Enum.UserInputType.Touch
+            if not (mm or tm) then return end
+            local d = (mm and UserInputService:GetMouseLocation() or inp.Position) - hStart
+            local vp = ScreenGui.AbsoluteSize
+            hud.Position = UDim2.fromOffset(
+                math.clamp(hOrig.X + math.floor(d.X + 0.5), 6, math.max(6, vp.X - hud.AbsoluteSize.X - 6)),
+                math.clamp(hOrig.Y + math.floor(d.Y + 0.5), 6, math.max(6, vp.Y - hud.AbsoluteSize.Y - 6))
+            )
+        end))
+        track(UserInputService.InputEnded:Connect(function(inp)
+            if hDrag and (inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch) then hDrag = false end
+        end))
+
+        return {
+            frame = hud,
+            set = function(id, val, color)
+                local e = lbls[id]; if not e then return end
+                e.lbl.Text = e.label .. ": " .. tostring(val)
+                if color then e.lbl.TextColor3 = color end
+            end,
+            setMany = function(map)
+                for id, val in pairs(map) do
+                    local e = lbls[id]
+                    if e then e.lbl.Text = e.label .. ": " .. tostring(val) end
+                end
+            end,
+            setVisible = function(v) hud.Visible = (v == true) end,
+        }
+    end
+
     function UI:confirm(title, message, onConfirm, cOpts)
         closeDropdown(); hideTooltip()
         cOpts = cOpts or {}
@@ -1448,6 +1737,13 @@ function CoolGUI.new(opts)
         addCorner(btn, RADIUS.md)
         if catObj and catObj.items then table.insert(catObj.items, btn) end
         local lbl = make("TextLabel", { Size = UDim2.new(1, -16, 1, 0), Position = UDim2.fromOffset(10, 0), BackgroundTransparency = 1, Text = name, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, TextColor3 = THEME.TextSecondary, Font = Enum.Font.BuilderSansMedium, TextSize = FONT.title }, btn)
+        local badge = make("TextLabel", {
+            AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 17), AnchorPoint = Vector2.new(1, 0.5),
+            Position = UDim2.new(1, -8, 0.5, 0), BackgroundColor3 = THEME.PillBg, Text = "", TextColor3 = THEME.TextPrimary,
+            Font = Enum.Font.BuilderSansBold, TextSize = 10, Visible = false,
+        }, btn)
+        addCorner(badge, RADIUS.pill); addPad(badge, 0, 6, 0, 6)
+        local badgeStroke = addStroke(badge, THEME.BorderSoft, 1)
 
         local page = make("ScrollingFrame", {
             Size = UDim2.new(1, 0, 1, -searchTopPad), Position = UDim2.fromOffset(0, searchTopPad),
@@ -1478,6 +1774,22 @@ function CoolGUI.new(opts)
         local groupOrder = 0
         local pageApi = { frame = page }
         function pageApi:select() selectTab(tabObj) end
+        function pageApi:setBadge(text, style)
+            local txt = tostring(text or "")
+            if txt == "" then
+                badge.Visible = false
+                lbl.Size = UDim2.new(1, -16, 1, 0)
+                return
+            end
+            badge.Text = txt
+            if style == "accent" then badge.BackgroundColor3, badge.TextColor3, badgeStroke.Color, badgeStroke.Transparency = THEME.Accent, THEME.TextPrimary, THEME.AccentBorder, 0
+            elseif style == "success" then badge.BackgroundColor3, badge.TextColor3, badgeStroke.Color, badgeStroke.Transparency = THEME.SuccessTintBg, THEME.SuccessText, THEME.SuccessTintBorder, 0
+            elseif style == "warning" then badge.BackgroundColor3, badge.TextColor3, badgeStroke.Color, badgeStroke.Transparency = THEME.WarningTintBg, THEME.WarningText, THEME.WarningTintBorder, 0
+            elseif style == "danger" then badge.BackgroundColor3, badge.TextColor3, badgeStroke.Color, badgeStroke.Transparency = THEME.DangerTintBg, THEME.DangerText, THEME.DangerTintBorder, 0
+            else badge.BackgroundColor3, badge.TextColor3, badgeStroke.Color, badgeStroke.Transparency = THEME.PillBg, THEME.TextSecondary, THEME.BorderSoft, THEME.BorderSoftAlpha end
+            badge.Visible = true
+            lbl.Size = UDim2.new(1, -54, 1, 0)
+        end
 
         function pageApi:addGroup(headerTitle, defaultExpanded)
             groupOrder += 1
@@ -1576,7 +1888,7 @@ function CoolGUI.new(opts)
                     local prev = state; setVisual(val)
                     if prev ~= state and onChanged then safeCall(title, onChanged, state) end
                 end
-                hit.Activated:Connect(function() setVisual(not state); if onChanged then safeCall(title, onChanged, state) end end)
+                hit.Activated:Connect(function() setVisual(not state); if onChanged then safeCall(title, onChanged, state) end; if flag then scheduleAutoSave() end end)
 
                 registerFlag(flag, { kind = "toggle", default = initVal, get = function() return state end, apply = function(v) if type(v) == "boolean" then setAndApply(v) end end })
                 return { row = row, get = function() return state end, set = setVisual, setAndApply = setAndApply }
@@ -1613,6 +1925,7 @@ function CoolGUI.new(opts)
                     if not list[idx] then return end
                     selectedIdx = idx; btn.Text = optionLabel(list[idx])
                     if fire and onChanged then safeCall(title, onChanged, list[idx], idx) end
+                    if fire and flag then scheduleAutoSave() end
                 end
                 btn.Activated:Connect(function() openDropdown(btn, list, function(i) return i == selectedIdx end, function(i) setIndex(i, true) end, 154, false) end)
 
@@ -1665,6 +1978,7 @@ function CoolGUI.new(opts)
                         local l = optionLabel(o); selected[l] = (not selected[l]) or nil
                         btn.Text = summary()
                         if onChanged then safeCall(title, onChanged, getList()) end
+                        if flag then scheduleAutoSave() end
                     end, 154, true)
                 end)
                 registerFlag(flag, {
@@ -1705,6 +2019,7 @@ function CoolGUI.new(opts)
                     local rel = math.clamp((value - minVal) / math.max(1e-6, maxVal - minVal), 0, 1)
                     fill.Size, knob.Position, valLbl.Text = UDim2.new(rel, 0, 1, 0), UDim2.new(rel, 0, 0.5, 0), fmt(value)
                     if fire and onChanged then safeCall(title, onChanged, value) end
+                    if fire and flag then scheduleAutoSave() end
                 end
                 local function updateFromX(x)
                     apply(minVal + math.clamp((x - trackBar.AbsolutePosition.X) / math.max(1, trackBar.AbsoluteSize.X), 0, 1) * (maxVal - minVal), true)
@@ -1740,16 +2055,32 @@ function CoolGUI.new(opts)
             function groupApi:addInput(title, desc, placeholder, defaultText, onSubmit, flag)
                 local w, initText = 144, defaultText or ""
                 local box = makeInputBox(makeRow(title, desc, w + 20), { Size = UDim2.fromOffset(w, 28), Position = UDim2.new(1, -(w + 14), 0.5, -14), Text = initText, PlaceholderText = placeholder or "Type here...", TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 2 })
-                box.FocusLost:Connect(function(enter) if onSubmit then safeCall(title, onSubmit, box.Text, enter) end end)
+                box.FocusLost:Connect(function(enter) if onSubmit then safeCall(title, onSubmit, box.Text, enter) end; if flag then scheduleAutoSave() end end)
                 registerFlag(flag, { kind = "input", default = initText, get = function() return box.Text end, apply = function(v) if type(v) == "string" then box.Text = v; if onSubmit then safeCall(title, onSubmit, v, false) end end end })
                 return { box = box, get = function() return box.Text end, set = function(t) box.Text = tostring(t or "") end }
             end
 
-            function groupApi:addKeybind(title, desc, defaultKey, onChanged, onPressed, flag)
+            function groupApi:addKeybind(title, desc, defaultKey, onChanged, onPressed, flag, kOpts)
                 local w = 96
-                local entry = { key = defaultKey, callback = onPressed }
-                if onPressed then table.insert(keybindListeners, entry) end
+                local isHold = (kOpts and kOpts.mode == "hold")
+                local entry = { key = defaultKey, callback = onPressed, onRelease = (isHold and kOpts.onRelease or nil), label = title }
+                if onPressed or entry.onRelease then table.insert(keybindListeners, entry) end
                 local btn, stroke = makePillButton(makeRow(title, desc, w + 20), UDim2.fromOffset(w, 30), UDim2.new(1, -(w + 14), 0.5, -15), keyName(defaultKey), "default")
+                local function checkConflict(kc)
+                    if not kc then return end
+                    if cfg.ToggleKey == kc and title ~= "Toggle UI Key" then
+                        warn("[CoolGUI] Key '" .. kc.Name .. "' conflicts with Toggle UI Key.")
+                        notify("Key Conflict", kc.Name .. " is already used by Toggle UI Key.", "warning", 3)
+                        return
+                    end
+                    for _, other in ipairs(keybindListeners) do
+                        if other ~= entry and other.key == kc then
+                            warn("[CoolGUI] Key '" .. kc.Name .. "' conflicts with '" .. tostring(other.label) .. "'.")
+                            notify("Key Conflict", kc.Name .. " is already bound to '" .. tostring(other.label) .. "'.", "warning", 3)
+                            return
+                        end
+                    end
+                end
                 local bindConn = nil
                 local function finish(newKey)
                     if bindConn then bindConn:Disconnect(); bindConn = nil end
@@ -1758,13 +2089,16 @@ function CoolGUI.new(opts)
                     tween(stroke, { Color = THEME.BorderSoft, Transparency = THEME.BorderSoftAlpha }, 0.12)
                     if newKey ~= false then
                         entry.key = newKey; btn.Text = keyName(newKey)
+                        checkConflict(newKey)
                         if onChanged then safeCall(title, onChanged, newKey) end
+                        scheduleAutoSave()
                     end
                 end
                 btn.InputBegan:Connect(function(inp)
                     if inp.UserInputType == Enum.UserInputType.MouseButton2 and not activeKeybindCancel then
                         entry.key = defaultKey; btn.Text = keyName(defaultKey)
                         if onChanged then safeCall(title, onChanged, defaultKey) end
+                        scheduleAutoSave()
                     end
                 end)
                 btn.Activated:Connect(function()
@@ -1791,6 +2125,150 @@ function CoolGUI.new(opts)
                     end,
                 })
                 return { button = btn, get = function() return entry.key end, set = function(kc) entry.key = kc; btn.Text = keyName(kc) end }
+            end
+
+            function groupApi:addColorPicker(title, desc, defaultColor, onChanged, flag)
+                local curCol = typeof(defaultColor) == "Color3" and defaultColor or Color3.fromRGB(58, 130, 246)
+                local initHex = colorToHex(curCol)
+                local row = makeRow(title, desc, 118)
+                local btn = makePillButton(row, UDim2.fromOffset(96, 28), UDim2.new(1, -110, 0.5, -14), initHex, "default")
+                btn.TextXAlignment = Enum.TextXAlignment.Left
+                addPad(btn, 0, 8, 0, 32)
+                local swatch = make("Frame", { Size = UDim2.fromOffset(18, 18), Position = UDim2.new(0, -25, 0.5, -9), BackgroundColor3 = curCol, BorderSizePixel = 0, ZIndex = 3 }, btn)
+                addCorner(swatch, RADIUS.xs); addStroke(swatch, THEME.Border, 1, 0.7)
+                local function applyColor(col, fire)
+                    curCol = col; swatch.BackgroundColor3 = col; btn.Text = colorToHex(col)
+                    if fire and onChanged then safeCall(title, onChanged, col) end
+                    if fire then scheduleAutoSave() end
+                end
+                btn.Activated:Connect(function() openColorPicker(btn, curCol, function(c) applyColor(c, true) end) end)
+                registerFlag(flag, {
+                    kind = "color", default = initHex,
+                    get = function() return colorToHex(curCol) end,
+                    apply = function(v) local c = hexToColor(v); if c then applyColor(c, true) end end,
+                })
+                return { button = btn, get = function() return curCol end, set = function(c) if typeof(c) == "Color3" then applyColor(c, false) end end }
+            end
+
+            function groupApi:addNumberBox(title, desc, minVal, maxVal, defaultVal, onChanged, nOpts)
+                local step = (nOpts and nOpts.step) or 1
+                local flag = nOpts and (nOpts.flag or nOpts.id)
+                local initVal = math.clamp(defaultVal or minVal or 0, minVal or -math.huge, maxVal or math.huge)
+                local value = initVal
+                local row = makeRow(title, desc, 134)
+                local holder = make("Frame", { Size = UDim2.fromOffset(112, 28), Position = UDim2.new(1, -126, 0.5, -14), BackgroundTransparency = 1, ZIndex = 2 }, row)
+                local minusBtn = makePillButton(holder, UDim2.fromOffset(26, 28), UDim2.fromOffset(0, 0), "-", "default")
+                local plusBtn = makePillButton(holder, UDim2.fromOffset(26, 28), UDim2.new(1, -26, 0, 0), "+", "default")
+                local box = makeInputBox(holder, { Size = UDim2.fromOffset(52, 28), Position = UDim2.fromOffset(30, 0), Text = tostring(value), TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 2 })
+                local function fmt(v) return step >= 1 and tostring(math.floor(v + 0.5)) or (string.format("%.2f", v):gsub("0+$", ""):gsub("%.$", "")) end
+                local function apply(v, fire)
+                    local snapped = math.floor((v / step) + 0.5) * step
+                    value = math.clamp(snapped, minVal or -math.huge, maxVal or math.huge)
+                    box.Text = fmt(value)
+                    if fire and onChanged then safeCall(title, onChanged, value) end
+                    if fire then scheduleAutoSave() end
+                end
+                minusBtn.Activated:Connect(function() apply(value - step, true) end)
+                plusBtn.Activated:Connect(function() apply(value + step, true) end)
+                box.FocusLost:Connect(function() local n = tonumber(box.Text); if n then apply(n, true) else box.Text = fmt(value) end end)
+                registerFlag(flag, { kind = "number", default = initVal, get = function() return value end, apply = function(v) if type(v) == "number" then apply(v, true) end end })
+                return { get = function() return value end, set = function(v) apply(v, false) end, box = box }
+            end
+
+            function groupApi:addProgressBar(title, desc, defaultPct, pOpts)
+                local pct = math.clamp(tonumber(defaultPct) or 0, 0, 100)
+                local row = makeRow(title, desc, 176)
+                local valLbl = make("TextLabel", { Size = UDim2.fromOffset(48, 20), Position = UDim2.new(1, -166, 0.5, -10), BackgroundTransparency = 1, Text = tostring(math.floor(pct + 0.5)) .. "%", TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = THEME.TextSecondary, Font = Enum.Font.BuilderSansMedium, TextSize = FONT.caption, ZIndex = 2 }, row)
+                local barBg = make("Frame", { Size = UDim2.fromOffset(102, 8), Position = UDim2.new(1, -114, 0.5, -4), BackgroundColor3 = THEME.ToggleOff, BorderSizePixel = 0, ZIndex = 2 }, row)
+                addCorner(barBg, RADIUS.pill); bindSurface(barBg, "BackgroundColor3", "ToggleOff")
+                local barCol = (pOpts and pOpts.color) or THEME.Accent
+                local fill = make("Frame", { Size = UDim2.new(pct / 100, 0, 1, 0), BackgroundColor3 = barCol, BorderSizePixel = 0, ZIndex = 3 }, barBg)
+                addCorner(fill, RADIUS.pill)
+                local function set(v, label)
+                    local n = tonumber(v) or 0
+                    if pOpts and pOpts.normalized then n = n * 100 end
+                    pct = math.clamp(n, 0, 100)
+                    tween(fill, { Size = UDim2.new(pct / 100, 0, 1, 0) }, 0.2)
+                    valLbl.Text = label and tostring(label) or (tostring(math.floor(pct + 0.5)) .. "%")
+                end
+                return { set = set, get = function() return pct end, frame = row }
+            end
+
+            function groupApi:addCopyRow(title, desc, valueOrFn, btnText)
+                local label = btnText or "Copy"
+                local w = math.clamp(#tostring(label) * 7 + 26, 72, 120)
+                local btn, _, setStyle
+                btn, _, setStyle = makePillButton(makeRow(title, desc, w + 20), UDim2.fromOffset(w, 30), UDim2.new(1, -(w + 14), 0.5, -15), label, "default", function()
+                    local text = (type(valueOrFn) == "function") and tostring(valueOrFn() or "") or tostring(valueOrFn or "")
+                    if not fsClipboard then
+                        notify("Clipboard Unavailable", "This executor cannot copy text.", "warning")
+                        return
+                    end
+                    local ok = pcall(fsClipboard, text)
+                    if ok then
+                        btn.Text = "Copied!"
+                        setStyle("success")
+                        task.delay(1.4, function()
+                            if not isTornDown and btn and btn.Parent then btn.Text = label; setStyle("default") end
+                        end)
+                    end
+                end)
+                return btn
+            end
+
+            function groupApi:addBanner(text, kind)
+                local order, divWrap = nextRowSlot()
+                local wrap = make("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = order, Visible = expanded }, group)
+                addPad(wrap, 8, 12, 8, 12)
+                local function pal()
+                    if kind == "success" then return THEME.SuccessTintBg, THEME.SuccessTintBorder, THEME.SuccessText
+                    elseif kind == "warning" then return THEME.WarningTintBg, THEME.WarningTintBorder, THEME.WarningText
+                    elseif kind == "danger" then return THEME.DangerTintBg, THEME.DangerTintBorder, THEME.DangerText end
+                    return THEME.InputBg, THEME.BorderSoft, THEME.TextSecondary
+                end
+                local bg, sc, tc = pal()
+                local box = make("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = bg, BorderSizePixel = 0 }, wrap)
+                addCorner(box, RADIUS.md)
+                local st = addStroke(box, sc, 1, kind and 0 or THEME.BorderSoftAlpha)
+                addPad(box, 8, 11, 8, 11)
+                local lbl = make("TextLabel", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Text = text or "", TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true, TextColor3 = tc, Font = Enum.Font.BuilderSansMedium, TextSize = FONT.body }, box)
+                onThemeChange(function() local nbg, nsc, ntc = pal(); tween(box, { BackgroundColor3 = nbg }, 0.2); tween(st, { Color = nsc }, 0.2); lbl.TextColor3 = ntc end)
+                table.insert(rowEntries, { obj = wrap, div = divWrap, searchText = string.lower(tostring(text or "")) })
+                return lbl
+            end
+
+            function groupApi:addPlayerDropdown(title, desc, pOpts, onChanged, flag)
+                pOpts = pOpts or {}
+                local excludeSelf = (pOpts.excludeSelf == true)
+                local includeNone = (pOpts.includeNone == true)
+                local fmtMode = pOpts.displayFormat or "both"
+                local function buildList()
+                    local items = {}
+                    if includeNone then table.insert(items, { label = "None", player = nil }) end
+                    for _, plr in ipairs(Players:GetPlayers()) do
+                        if not (excludeSelf and plr == LocalPlayer) then
+                            local lbl = (fmtMode == "name" and plr.Name) or (fmtMode == "display" and plr.DisplayName) or (plr.DisplayName == plr.Name and plr.Name or (plr.DisplayName .. " (@" .. plr.Name .. ")"))
+                            table.insert(items, { label = lbl, player = plr, name = plr.Name })
+                        end
+                    end
+                    return items
+                end
+                local drop = groupApi:addDropdown(title, desc, buildList(), 1, function(opt, idx)
+                    if onChanged then safeCall(title, onChanged, opt and opt.player or nil, opt, idx) end
+                end, flag)
+                local function refresh()
+                    local cur = drop.get()
+                    local keepName = cur and cur.name
+                    local updated = buildList()
+                    local idx = 1
+                    if keepName then
+                        for i, it in ipairs(updated) do if it.name == keepName then idx = i; break end end
+                    end
+                    drop.setOptions(updated, idx)
+                end
+                track(Players.PlayerAdded:Connect(refresh))
+                track(Players.PlayerRemoving:Connect(function() task.defer(refresh) end))
+                return drop
             end
 
             function groupApi:addStatGrid(items, cols)
@@ -1868,6 +2346,19 @@ function CoolGUI.new(opts)
                     end, { confirmText = "Reset", style = "danger" })
                 end },
             })
+            cfgGroup:addButtonRow("Share", "Export or import config JSON.", {
+                { text = "Export", style = "default", width = 62, callback = function()
+                    local ok, res = UI:exportConfig()
+                    if ok then notify("Config Exported", fsClipboard and "JSON copied to clipboard." or "Exported (clipboard unavailable).", fsClipboard and "success" or "info")
+                    else notify("Export Failed", res, "danger") end
+                end },
+                { text = "Import", style = "default", width = 62, callback = function()
+                    UI:prompt("Import Config", "Paste JSON config...", function(txt)
+                        local ok, res = UI:importConfig(txt)
+                        notify(ok and "Config Imported" or "Import Failed", res, ok and "success" or "danger")
+                    end, { confirmText = "Import", style = "accent", message = "Applies saved settings from a JSON string." })
+                end },
+            })
             local autoToggle = cfgGroup:addToggle("Auto-Load on Run", "Loads the last active profile automatically on startup.", autoLoadEnabled, function(on)
                 local ok, err = UI:setAutoLoad(on, nameInput.get())
                 if not ok then notify(err and "Auto-Load" or "Auto-Load Unavailable", err or "Executor cannot write files.", "warning") end
@@ -1889,7 +2380,8 @@ function CoolGUI.new(opts)
     teardownAll = function()
         if isTornDown then return end
         isTornDown = true
-        stopMotion(false); closeDropdown(); hideTooltip(); closeConfirm()
+        stopMotion(false); closeDropdown(); closeColorPicker(); hideTooltip(); closeConfirm(); closePrompt()
+        autoSaveToken += 1
         if activeKeybindCancel then activeKeybindCancel() end
         for _, fn in ipairs(unloadHooks) do pcall(fn) end
         for _, conn in ipairs(connections) do pcall(function() conn:Disconnect() end) end

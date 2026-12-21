@@ -34,9 +34,8 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/mai
 - **Live Theme Switcher** (`UI:setTheme`) — shifts the **entire GUI** (including live toasts) between 5 dark/black shades: `obsidian`, `void`, `carbon`, `midnight`, `slate`
 - **Toast Notifications** (`UI:notify`) with progress bar, click-to-dismiss, and 4-toast cap
 - **Confirm Modal** (`UI:confirm`) — dark-glass confirmation popup (`Esc` or backdrop click cancels)
-- **Stat Grid Card** (`group:addStatGrid`) — clean inset 1–3 column live dashboard tiles
-- **Hover Tooltips** — only pops up when a row title/description is truncated
-- **Built-in Config Manager** (`tab:addConfigGroup()`) — JSON profiles with Save / Load / **two-click Delete** / **confirmed Reset**, safe Auto-Load validation, and duplicate-flag warnings in Output
+- **Power Controls** — `addColorPicker` (HSV + hex overlay), `addNumberBox` (`- / +` stepper), `addProgressBar`, `addCopyRow`, `addBanner`, `addPlayerDropdown` (live-synced), `addStatGrid`, tab badges (`tab:setBadge`), `UI:prompt` modal, `UI:createMiniHud` readout pill, and keybind conflict detection + Hold mode
+- **Config Manager v2** (`tab:addConfigGroup()`) — JSON profiles with schema versioning + migration hook, optional debounced `autoSave`, `perPlace` scoping, **Export / Import** JSON, `UI:getFlag` / `UI:getFlags` / `UI:setFlag`, **two-click Delete**, **confirmed Reset**, and safe Auto-Load validation
 - **Safe Mounting & Lifecycle** — Auto-mounts `gethui() → CoreGui → PlayerGui` (with `protect_gui`), wraps user callbacks with error guard + rate-limited toasts, exposes `UI.Capabilities`, and provides `UI:track()`, `UI:loop()`, `UI:onUnload()`, and `UI:isAlive()`
 - **Unified `Escape` Priority** — `Keybind capture → Confirm modal → Dropdown → Search bar`
 - Clean teardown on re-execute (`_CoolGUI_Teardown`) so duplicate windows and listeners don't pile up
@@ -53,6 +52,9 @@ local UI = CoolGUI.new({
     glyph          = "M",
     theme          = "obsidian", -- obsidian | void | carbon | midnight | slate
     configFolder   = "MyScript", -- keeps configs separate per script
+    configVersion  = 1,
+    perPlace       = false,      -- true = scope configs by game.PlaceId
+    autoSave       = false,      -- true = debounced auto-save on change
     toggleKey      = Enum.KeyCode.RightShift,
     mount          = "auto",     -- auto | gethui | coregui | playergui
     search         = true,
@@ -84,7 +86,17 @@ group:addMultiDropdown("Multi", "Description", { "One", "Two" }, { One = true },
 group:addSlider("Slider", "Drag or double-click value", 0, 100, 50, function(val) end, { step = 1, suffix = "", flag = "mySlider" })
 group:addInput("Input", "Description", "Placeholder...", "", function(text, enterPressed) end, "myInput")
 group:addKeybind("Keybind", "Click to rebind (Esc / Backspace clears)", Enum.KeyCode.F, function(newKey) end, function(pressedKey) end, "myKey")
+group:addColorPicker("Color", "HSV + hex", Color3.fromRGB(58, 130, 246), function(col) end, "myColor")
+group:addNumberBox("Count", "Stepper", 0, 100, 10, function(val) end, { step = 1, flag = "myCount" })
+local prog = group:addProgressBar("Progress", "Status bar", 50)
+group:addCopyRow("Copy JobId", "One-click copy", function() return game.JobId end, "Copy")
+group:addBanner("Important note inside a group.", "info") -- info | success | warning | danger
+group:addPlayerDropdown("Target", "Live-synced players", { excludeSelf = true, includeNone = true }, function(plr) end)
 group:addLabel("Wrapped helper or status text.")
+
+tab:setBadge("ON", "success") -- "" clears badge
+UI:prompt("Rename", "New name...", function(text) end, { confirmText = "Save" })
+local hud = UI:createMiniHud({ { id = "fps", label = "FPS", value = "60" } })
 
 -- Drop-in Config Manager card (put in Settings tab)
 tab:addConfigGroup("Configs", true)
