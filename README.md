@@ -1,46 +1,63 @@
 # Cool GUI
 
-Minimal, polished **Obsidian Dark Glass** Roblox UI template extracted from [`spts-testing`](https://github.com/Qryptic0/spts-testing). Zero game-specific modules—just a clean shell, reusable components, a built-in JSON config system, and a `Main / World / Misc` starter example.
+Minimal, polished **Obsidian Dark Glass** Roblox UI library & starter template extracted from [`spts-testing`](https://github.com/Qryptic0/spts-testing). Zero game-specific modules—just the shell, components, search, themes, toasts, and a built-in JSON config system.
 
-## Quick Run
+## Quick Run (Demo)
 
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/main/cool_gui.lua"))()
 ```
 
+Or run `example.lua` directly (same thing—`cool_gui.lua` forwards to it so older loadstrings stay valid):
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/main/example.lua"))()
+```
+
+## Files
+
+- **`library.lua`** — Pure reusable UI library (`return CoolGUI`). Load this via `loadstring` in future scripts.
+- **`example.lua`** — Clean ~90-line `Main / World / Misc` starter script showing every widget.
+- **`cool_gui.lua`** — Thin wrapper pointing to `example.lua` so the original URL keeps working.
+
 ## Features
 
 - Translucent dark glass shell with soft dual drop shadow, integer pixel snapping, and small-screen viewport clamping
 - **Smooth `RenderStepped` dragging** (mouse & touch) + **bottom-right resize grip**
+- **Saves window position, size & theme** across runs (`_meta.json`) + `UI:resetWindow()` to re-center
+- **Floating draggable reopen pill** when hidden (great for touch/mobile or if you clear the toggle key)
 - Header window controls: **Minimize**, **Maximize** (button + double-click header), and **two-click Close**
-- **Rebindable hide/show key** (`RightShift` default; `Esc` / `Backspace` clears) with scale pop and dynamic subtitle
-- **Toast notifications** (`UI:notify`) with shrinking progress bar, click-to-dismiss, and 4-toast cap
-- **Built-in Config Manager** (`tab:addConfigGroup()`) — JSON profiles with Save / Load / Delete / Reset + Auto-Load on Run (gracefully warns if the executor lacks file APIs)
-- **Active-tab accent bar**, collapsible sidebar categories (`Main / General`, `World / Map`, `Misc / Settings`), and collapsible groups
-- **5 built-in accent presets**: `obsidian`, `emerald`, `violet`, `amber`, `crimson`
-- Floating dropdown overlay (single-select & multi-select) that never clips inside scroll frames
+- **Rebindable hide/show key** (`RightShift` default; `Esc` / `Backspace` clears)
+- **Built-in Search Bar** — filters controls across groups (opens collapsed matches automatically, dims tabs with no hits)
+- **Live Theme Switcher** (`UI:setTheme`) with 5 presets: `obsidian`, `emerald`, `violet`, `amber`, `crimson`
+- **Toast Notifications** (`UI:notify`) with progress bar, click-to-dismiss, and 4-toast cap
+- **Hover Tooltips** — only pops up when a row title/description is truncated
+- **Built-in Config Manager** (`tab:addConfigGroup()`) — JSON profiles with Save / Load / **two-click Delete** / Reset, safe Auto-Load validation, and duplicate-flag warnings in Output
 - Clean teardown on re-execute (`_CoolGUI_Teardown`) so duplicate windows and listeners don't pile up
 
-## API Cheat Sheet
-
-Replace Section 3 (`-- === 3. EXAMPLE USAGE ===`) at the bottom of `cool_gui.lua`:
+## Using `library.lua` in a New Script
 
 ```lua
+local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/main/library.lua"))()
+
 local UI = CoolGUI.new({
-    title        = "My Script",
-    subtitle     = "v1 Hub",
-    version      = "v1.0",
-    glyph        = "M",
-    theme        = "obsidian", -- obsidian | emerald | violet | amber | crimson
-    configFolder = "MyScript", -- keeps saved configs separate from other scripts
-    toggleKey    = Enum.KeyCode.RightShift,
+    title          = "My Script",
+    subtitle       = "Hub",
+    version        = "v1.0",
+    glyph          = "M",
+    theme          = "obsidian", -- obsidian | emerald | violet | amber | crimson
+    configFolder   = "MyScript", -- keeps configs separate per script
+    toggleKey      = Enum.KeyCode.RightShift,
+    search         = true,
+    floatingToggle = true,
+    saveWindow     = true,
 })
 
 local cat   = UI:addCategory("Main")
 local tab   = UI:addTab("General", cat)
 local group = tab:addGroup("Section Title", true) -- false = start collapsed
 
--- Optional last arg (`flag`) opts the control into Save / Load / Reset automatically
+-- Optional last arg (`flag`) opts the control into Save / Load / Reset
 group:addToggle("Toggle", "Description", false, function(on) end, "myToggle")
 group:addButton("Button", "Description", "Run", function() end, "accent") -- default | accent | success | warning | danger
 group:addButtonRow("Actions", "Multiple buttons on one row", {
@@ -57,19 +74,15 @@ group:addLabel("Wrapped helper or status text.")
 -- Drop-in Config Manager card (put in Settings tab)
 tab:addConfigGroup("Configs", true)
 
--- Config & window helpers
-UI:registerFlag("custom", function() return val end, function(v) val = v end, defaultVal)
-UI:saveConfig("default")
-UI:loadConfig("default")
-UI:deleteConfig("default")
-UI:resetConfig()
-UI:applyAutoLoad() -- call once at the end after creating all controls
-
+-- Window & config helpers
+UI:setTheme("violet")
+UI:resetWindow()
 UI:notify("Title", "Message", "success", 3.5) -- info | success | warning | danger
 UI:setStatus("Running", "success")          -- default | success | warning | danger
 UI:setToggleKey(Enum.KeyCode.Insert)
 UI:toggle()
 UI:setVisible(false)
+UI:applyAutoLoad() -- call once at the end after creating all controls
 UI:destroy()
 ```
 
@@ -77,4 +90,4 @@ UI:destroy()
 
 When starting a new Roblox script with an AI, paste something like:
 
-> Use my template at `https://github.com/Qryptic0/cool-gui` (`cool_gui.lua`) for the UI. Keep Sections 1 & 2 intact, set a unique `configFolder`, flag settings you want saved, and only replace Section 3 with tabs for `[your features]`.
+> Use `https://github.com/Qryptic0/cool-gui` (`library.lua` via `loadstring`) for the UI—reference `example.lua` for the API. Use a unique `configFolder`, flag settings to save, put `tab:addConfigGroup("Configs", true)` under `Misc -> Settings`, and end with `UI:applyAutoLoad()`.
