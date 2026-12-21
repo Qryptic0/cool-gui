@@ -2,6 +2,11 @@
 
 All notable changes to **Cool GUI** are documented here.
 
+## v3.3 (UI Scale & Fullscreen/Maximize Fix)
+- Fixed `UI Scale` slider jumping/oscillating while dragging by adding `sOpts.onRelease` and applying `UI:setScale` once on release / Enter / right-click reset (eliminates feedback loop and per-frame disk writes).
+- Fixed maximize ("full screen"), restore, resize, startup clamping, and `UI:resetWindow()` math when `uiScale ~= 1` so the window always stays accurately sized (~88% of viewport) and dead-center at any scale.
+- Preserved window center when changing `UI Scale` and auto-recomputed maximized layout on viewport resize (e.g. `F11`).
+
 ## v3.1 (Wave 5 — Presets, Add-ons, Real Luau CI & Token Efficiency)
 - Added one-line `tab:addSettingsPreset(opts)` (Theme, UI Scale, Toggle Key, optional Toast Preview, Window Actions, and Configs). Shrunk `example.lua` to `84` lines.
 - Added ultra-compact **`docs/AI_CHEATSHEET.md`** (~40 lines) so AI agents spend ~90% fewer tokens than reading `library.lua`.

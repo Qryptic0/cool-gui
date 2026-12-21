@@ -1,4 +1,4 @@
--- Cool GUI Library (v3.2)
+-- Cool GUI Library (v3.3)
 -- Minimal, polished Dark Glass UI library for Roblox scripts.
 -- API & guide: https://github.com/Qryptic0/cool-gui
 --
@@ -137,7 +137,7 @@ function CoolGUI.new(opts)
         ConfigFolder   = opts.configFolder or opts.guiName or "CoolGUI",
         Title          = opts.title or "Cool GUI",
         Subtitle       = opts.subtitle or "Template",
-        Version        = opts.version or "v3.2",
+        Version        = opts.version or "v3.3",
         ConfigVersion  = opts.configVersion or 1,
         PerPlace       = (opts.perPlace == true),
         AutoSave       = (opts.autoSave == true),
@@ -411,18 +411,22 @@ function CoolGUI.new(opts)
 
     local cam = workspace.CurrentCamera
     local initVP = cam and cam.ViewportSize or Vector2.new(1920, 1080)
-    local defaultW = math.floor(math.min(cfg.Width, math.max(cfg.MinWidth, initVP.X - 24)))
-    local defaultH = math.floor(math.min(cfg.Height, math.max(cfg.MinHeight, initVP.Y - 24)))
+    local initMaxW = math.max(cfg.MinWidth, math.floor((initVP.X - 24) / uiScale))
+    local initMaxH = math.max(cfg.MinHeight, math.floor((initVP.Y - 24) / uiScale))
+    local defaultW = math.floor(math.clamp(cfg.Width, math.min(cfg.MinWidth, initMaxW), initMaxW))
+    local defaultH = math.floor(math.clamp(cfg.Height, math.min(cfg.MinHeight, initMaxH), initMaxH))
     local startW, startH = defaultW, defaultH
-    local startX, startY = math.floor(math.max(0, (initVP.X - startW) / 2)), math.floor(math.max(0, (initVP.Y - startH) / 2))
+    local startX = math.floor(math.max(0, (initVP.X - startW * uiScale) / 2))
+    local startY = math.floor(math.max(0, (initVP.Y - startH * uiScale) / 2))
 
     if cfg.SaveWindow and type(savedWindow) == "table" then
         if type(savedWindow.w) == "number" and type(savedWindow.h) == "number" then
-            startW = math.floor(math.clamp(savedWindow.w, cfg.MinWidth, math.max(cfg.MinWidth, initVP.X - 24)))
-            startH = math.floor(math.clamp(savedWindow.h, cfg.MinHeight, math.max(cfg.MinHeight, initVP.Y - 24)))
+            startW = math.floor(math.clamp(savedWindow.w, math.min(cfg.MinWidth, initMaxW), initMaxW))
+            startH = math.floor(math.clamp(savedWindow.h, math.min(cfg.MinHeight, initMaxH), initMaxH))
         end
         if type(savedWindow.x) == "number" and type(savedWindow.y) == "number" then
-            startX = math.floor(math.clamp(savedWindow.x, 80 - startW, math.max(0, initVP.X - 80)))
+            local effW = startW * uiScale
+            startX = math.floor(math.clamp(savedWindow.x, 80 - effW, math.max(0, initVP.X - 80)))
             startY = math.floor(math.clamp(savedWindow.y, 0, math.max(0, initVP.Y - 52)))
         end
     end
@@ -833,15 +837,41 @@ function CoolGUI.new(opts)
         end
     end
 
-    -- Viewport-change listener (re-clamps window & pill when resizing/rotating)
-    local function clampToViewport()
+    -- Forward-declare maximize state so viewport resize can re-center maximized windows
+    local winMaximized = false
+    local function getViewport()
         local vp = ScreenGui.AbsoluteSize
+        if vp.X > 0 and vp.Y > 0 then return vp end
+        local c = workspace.CurrentCamera
+        return (c and c.ViewportSize) or Vector2.new(1920, 1080)
+    end
+    local function computeMaximizedRect(scale)
+        local vp = getViewport()
+        local sc = math.max(0.1, scale or uiScale)
+        local maxW = math.max(100, math.floor((vp.X - 16) / sc))
+        local maxH = math.max(100, math.floor((vp.Y - 16) / sc))
+        local w = math.floor(math.clamp((vp.X * 0.88) / sc, math.min(cfg.MinWidth, maxW), math.min(1400 / sc, maxW)))
+        local h = math.floor(math.clamp((vp.Y * 0.88) / sc, math.min(cfg.MinHeight, maxH), math.min(900 / sc, maxH)))
+        local px = math.floor(math.max(0, (vp.X - w * sc) / 2))
+        local py = math.floor(math.max(0, (vp.Y - h * sc) / 2))
+        return w, h, px, py
+    end
+
+    -- Viewport-change listener (re-clamps or re-centers maximized window & pill when resizing/rotating)
+    local function clampToViewport()
+        local vp = getViewport()
         if vp.X <= 0 or vp.Y <= 0 then return end
-        local w, h = Root.AbsoluteSize.X, Root.AbsoluteSize.Y
-        Root.Position = UDim2.fromOffset(
-            math.clamp(Root.Position.X.Offset, 80 - w, math.max(0, vp.X - 80)),
-            math.clamp(Root.Position.Y.Offset, 0, math.max(0, vp.Y - 52))
-        )
+        if winMaximized then
+            local w, h, px, py = computeMaximizedRect(uiScale)
+            Root.Size = UDim2.fromOffset(w, h)
+            Root.Position = UDim2.fromOffset(px, py)
+        else
+            local effW = Root.Size.X.Offset * uiScale
+            Root.Position = UDim2.fromOffset(
+                math.clamp(Root.Position.X.Offset, 80 - effW, math.max(0, vp.X - 80)),
+                math.clamp(Root.Position.Y.Offset, 0, math.max(0, vp.Y - 52))
+            )
+        end
         local rel = FloatBtn.AbsolutePosition - ScreenGui.AbsolutePosition
         if savedFloatPos then
             FloatBtn.Position = UDim2.fromOffset(
@@ -915,7 +945,7 @@ function CoolGUI.new(opts)
     end
 
     -- Drag, resize & maximize
-    local winMaximized, restoreSize, restorePos = false, nil, nil
+    local restoreSize, restorePos = nil, nil
     local draggingWin, resizingWin, dragStart, dragOrigPos, dragOrigSize, dragConn, dragTouch = false, false, nil, nil, nil, nil, false
 
     local function persistWindowState()
@@ -929,19 +959,21 @@ function CoolGUI.new(opts)
         if shouldSave and wasMoving then persistWindowState() end
     end
     local function placeWindowAt(delta)
-        local vp = ScreenGui.AbsoluteSize
-        local w = Root.AbsoluteSize.X
+        local vp = getViewport()
+        local effW = Root.Size.X.Offset * uiScale
         Root.Position = UDim2.fromOffset(
-            math.clamp(dragOrigPos.X.Offset + math.floor(delta.X + 0.5), 80 - w, math.max(0, vp.X - 80)),
+            math.clamp(dragOrigPos.X.Offset + math.floor(delta.X + 0.5), 80 - effW, math.max(0, vp.X - 80)),
             math.clamp(dragOrigPos.Y.Offset + math.floor(delta.Y + 0.5), 0, math.max(0, vp.Y - 52))
         )
     end
     local function resizeWindowAt(delta)
-        local vp = ScreenGui.AbsoluteSize
-        Root.Size = UDim2.fromOffset(
-            math.clamp(dragOrigSize.X.Offset + math.floor(delta.X + 0.5), cfg.MinWidth, math.max(cfg.MinWidth, vp.X - Root.AbsolutePosition.X - 8)),
-            math.clamp(dragOrigSize.Y.Offset + math.floor(delta.Y + 0.5), cfg.MinHeight, math.max(cfg.MinHeight, vp.Y - Root.AbsolutePosition.Y - 8))
-        )
+        local vp = getViewport()
+        local sc = math.max(0.1, uiScale)
+        local maxW = math.max(cfg.MinWidth, math.floor((vp.X - Root.Position.X.Offset - 8) / sc))
+        local maxH = math.max(cfg.MinHeight, math.floor((vp.Y - Root.Position.Y.Offset - 8) / sc))
+        local nw = math.clamp(math.floor(dragOrigSize.X.Offset + (delta.X / sc) + 0.5), cfg.MinWidth, maxW)
+        local nh = math.clamp(math.floor(dragOrigSize.Y.Offset + (delta.Y / sc) + 0.5), cfg.MinHeight, maxH)
+        Root.Size = UDim2.fromOffset(nw, nh)
     end
 
     local function makeHeaderBtn(name, xOff)
@@ -965,17 +997,22 @@ function CoolGUI.new(opts)
 
     local function toggleMaximize()
         closeDropdown(); stopMotion(false)
-        local vp = ScreenGui.AbsoluteSize
+        local vp = getViewport()
         if not winMaximized then
             restoreSize, restorePos, winMaximized = Root.Size, Root.Position, true
-            local w, h = math.floor(math.clamp(vp.X * 0.88, cfg.MinWidth, 1400)), math.floor(math.clamp(vp.Y * 0.88, cfg.MinHeight, 900))
-            tween(Root, { Size = UDim2.fromOffset(w, h), Position = UDim2.fromOffset(math.floor((vp.X - w) / 2), math.floor((vp.Y - h) / 2)) }, 0.22)
+            local w, h, px, py = computeMaximizedRect(uiScale)
+            tween(Root, { Size = UDim2.fromOffset(w, h), Position = UDim2.fromOffset(px, py) }, 0.22)
             maxBox.Size = UDim2.fromOffset(9, 9)
         else
             winMaximized = false
-            local tw, th = restoreSize and restoreSize.X.Offset or defaultW, restoreSize and restoreSize.Y.Offset or defaultH
-            local rx = restorePos and math.clamp(restorePos.X.Offset, 80 - tw, math.max(0, vp.X - 80)) or math.floor((vp.X - tw) / 2)
-            local ry = restorePos and math.clamp(restorePos.Y.Offset, 0, math.max(0, vp.Y - 52)) or math.floor((vp.Y - th) / 2)
+            local sc = math.max(0.1, uiScale)
+            local maxW = math.max(cfg.MinWidth, math.floor((vp.X - 24) / sc))
+            local maxH = math.max(cfg.MinHeight, math.floor((vp.Y - 24) / sc))
+            local tw = math.floor(math.clamp(restoreSize and restoreSize.X.Offset or defaultW, math.min(cfg.MinWidth, maxW), maxW))
+            local th = math.floor(math.clamp(restoreSize and restoreSize.Y.Offset or defaultH, math.min(cfg.MinHeight, maxH), maxH))
+            local effW, effH = tw * sc, th * sc
+            local rx = restorePos and math.clamp(restorePos.X.Offset, 80 - effW, math.max(0, vp.X - 80)) or math.floor((vp.X - effW) / 2)
+            local ry = restorePos and math.clamp(restorePos.Y.Offset, 0, math.max(0, vp.Y - 52)) or math.floor((vp.Y - effH) / 2)
             tween(Root, { Size = UDim2.fromOffset(tw, th), Position = UDim2.fromOffset(rx, ry) }, 0.22)
             maxBox.Size = UDim2.fromOffset(10, 10)
         end
@@ -1038,7 +1075,7 @@ function CoolGUI.new(opts)
         closeDropdown(); stopMotion(false)
         if winMaximized then winMaximized = false; maxBox.Size = UDim2.fromOffset(10, 10) end
         resizingWin, dragTouch = true, t
-        dragOrigSize = UDim2.fromOffset(Root.AbsoluteSize.X, Root.AbsoluteSize.Y)
+        dragOrigSize = Root.Size
         dragStart = m and UserInputService:GetMouseLocation() or inp.Position
         if m then
             dragConn = RunService.RenderStepped:Connect(function()
@@ -1571,10 +1608,27 @@ function CoolGUI.new(opts)
     function UI:notify(title, message, kind, duration, nOpts) notify(title, message, kind, duration, nOpts) end
     function UI:getScale() return uiScale end
     function UI:setScale(s)
-        uiScale = math.clamp(tonumber(s) or 1, 0.75, 1.35)
-        tween(rootScale, { Scale = uiScale }, 0.16)
+        closeDropdown(); hideTooltip()
+        local prevScale = uiScale
+        local newScale = math.clamp(tonumber(s) or 1, 0.75, 1.35)
+        uiScale = newScale
+        local vp = getViewport()
+        if winMaximized then
+            local w, h, px, py = computeMaximizedRect(newScale)
+            tween(rootScale, { Scale = newScale }, 0.16)
+            tween(Root, { Size = UDim2.fromOffset(w, h), Position = UDim2.fromOffset(px, py) }, 0.16)
+        else
+            local curW, curH = Root.Size.X.Offset, Root.Size.Y.Offset
+            local cx = Root.Position.X.Offset + (curW * prevScale) / 2
+            local cy = Root.Position.Y.Offset + (curH * prevScale) / 2
+            local newEffW, newEffH = curW * newScale, curH * newScale
+            local nx = math.floor(math.clamp(cx - newEffW / 2, 80 - newEffW, math.max(0, vp.X - 80)))
+            local ny = math.floor(math.clamp(cy - newEffH / 2, 0, math.max(0, vp.Y - 52)))
+            tween(rootScale, { Scale = newScale }, 0.16)
+            tween(Root, { Position = UDim2.fromOffset(nx, ny) }, 0.16)
+            savedWindow = { x = nx, y = ny, w = curW, h = curH }
+        end
         writeMeta()
-        clampToViewport()
         return uiScale
     end
     function UI:getTheme() return activeThemeName end
@@ -1695,10 +1749,14 @@ function CoolGUI.new(opts)
     end
     function UI:resetWindow()
         winMaximized = false; maxBox.Size = UDim2.fromOffset(10, 10)
-        local vp = ScreenGui.AbsoluteSize
-        local tw = math.floor(math.min(cfg.Width, math.max(cfg.MinWidth, vp.X - 24)))
-        local th = math.floor(math.min(cfg.Height, math.max(cfg.MinHeight, vp.Y - 24)))
-        local tx, ty = math.floor(math.max(0, (vp.X - tw) / 2)), math.floor(math.max(0, (vp.Y - th) / 2))
+        local vp = getViewport()
+        local sc = math.max(0.1, uiScale)
+        local maxW = math.max(cfg.MinWidth, math.floor((vp.X - 24) / sc))
+        local maxH = math.max(cfg.MinHeight, math.floor((vp.Y - 24) / sc))
+        local tw = math.floor(math.clamp(cfg.Width, math.min(cfg.MinWidth, maxW), maxW))
+        local th = math.floor(math.clamp(cfg.Height, math.min(cfg.MinHeight, maxH), maxH))
+        local tx = math.floor(math.max(0, (vp.X - tw * sc) / 2))
+        local ty = math.floor(math.max(0, (vp.Y - th * sc) / 2))
         tween(Root, { Size = UDim2.fromOffset(tw, th), Position = UDim2.fromOffset(tx, ty) }, 0.22)
         FloatBtn.Position = UDim2.new(0, 18, 1, -54)
         savedWindow, savedFloatPos = { x = tx, y = ty, w = tw, h = th }, nil
@@ -2012,6 +2070,7 @@ function CoolGUI.new(opts)
 
             function groupApi:addSlider(title, desc, minVal, maxVal, defaultVal, onChanged, sOpts)
                 local step, suffix = (sOpts and sOpts.step) or 1, (sOpts and sOpts.suffix) or ""
+                local onRelease = (sOpts and type(sOpts.onRelease) == "function") and sOpts.onRelease or nil
                 local flag = sOpts and (sOpts.flag or sOpts.id)
                 local row = makeRow(title, desc, 196)
                 local initVal, value = math.clamp(defaultVal or minVal, minVal, maxVal), math.clamp(defaultVal or minVal, minVal, maxVal)
@@ -2029,28 +2088,34 @@ function CoolGUI.new(opts)
                 local knob = make("TextButton", { Size = UDim2.fromOffset(14, 14), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(rel0, 0, 0.5, 0), BackgroundColor3 = THEME.KnobColor, Text = "", AutoButtonColor = false, ZIndex = 4 }, trackBar)
                 addCorner(knob, 7)
 
-                local function apply(v, fire)
+                local function apply(v, fire, commit)
                     value = math.clamp(math.floor(((v - minVal) / step) + 0.5) * step + minVal, minVal, maxVal)
                     local rel = math.clamp((value - minVal) / math.max(1e-6, maxVal - minVal), 0, 1)
                     fill.Size, knob.Position, valLbl.Text = UDim2.new(rel, 0, 1, 0), UDim2.new(rel, 0, 0.5, 0), fmt(value)
                     if fire and onChanged then safeCall(title, onChanged, value) end
-                    if fire and flag then scheduleAutoSave() end
+                    if commit and onRelease then safeCall(title, onRelease, value) end
+                    if (fire or commit) and flag then scheduleAutoSave() end
                 end
                 local function updateFromX(x)
-                    apply(minVal + math.clamp((x - trackBar.AbsolutePosition.X) / math.max(1, trackBar.AbsoluteSize.X), 0, 1) * (maxVal - minVal), true)
+                    apply(minVal + math.clamp((x - trackBar.AbsolutePosition.X) / math.max(1, trackBar.AbsoluteSize.X), 0, 1) * (maxVal - minVal), true, false)
                 end
 
                 local dragging = false
                 knob.InputBegan:Connect(function(inp) if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then dragging = true end end)
                 trackBar.InputBegan:Connect(function(inp)
                     if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then dragging = true; updateFromX(inp.Position.X)
-                    elseif inp.UserInputType == Enum.UserInputType.MouseButton2 then apply(initVal, true) end
+                    elseif inp.UserInputType == Enum.UserInputType.MouseButton2 then apply(initVal, true, true) end
                 end)
                 valLbl.InputBegan:Connect(function(inp)
-                    if inp.UserInputType == Enum.UserInputType.MouseButton2 then apply(initVal, true) end
+                    if inp.UserInputType == Enum.UserInputType.MouseButton2 then apply(initVal, true, true) end
                 end)
                 track(UserInputService.InputChanged:Connect(function(inp) if dragging and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then updateFromX(inp.Position.X) end end))
-                track(UserInputService.InputEnded:Connect(function(inp) if dragging and (inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch) then dragging = false end end))
+                track(UserInputService.InputEnded:Connect(function(inp)
+                    if dragging and (inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch) then
+                        dragging = false
+                        if onRelease then safeCall(title, onRelease, value) end
+                    end
+                end))
 
                 local lastClick = 0
                 valLbl.Activated:Connect(function()
@@ -2059,12 +2124,12 @@ function CoolGUI.new(opts)
                     lastClick = now
                 end)
                 inputBox.FocusLost:Connect(function(enter)
-                    if enter then local num = tonumber((inputBox.Text or ""):gsub("%s+", "")); if num then apply(num, true) end end
+                    if enter then local num = tonumber((inputBox.Text or ""):gsub("%s+", "")); if num then apply(num, true, true) end end
                     inputBox.Visible, valLbl.Visible = false, true
                 end)
 
-                registerFlag(flag, { kind = "slider", default = initVal, get = function() return value end, apply = function(v) if type(v) == "number" then apply(v, true) end end })
-                return { get = function() return value end, set = function(v) apply(v, false) end }
+                registerFlag(flag, { kind = "slider", default = initVal, get = function() return value end, apply = function(v) if type(v) == "number" then apply(v, true, true) end end })
+                return { get = function() return value end, set = function(v) apply(v, false, false) end }
             end
 
             function groupApi:addInput(title, desc, placeholder, defaultText, onSubmit, flag)
@@ -2396,9 +2461,11 @@ function CoolGUI.new(opts)
                 UI:setStatus("Theme: " .. name)
                 if sOpts.onTheme then safeCall("onTheme", sOpts.onTheme, name) end
             end, "uiTheme")
-            local scaleSlider = uiGroup:addSlider("UI Scale", "Resize the whole interface (right-click to reset).", 75, 130, math.floor(uiScale * 100 + 0.5), function(pct)
-                UI:setScale(pct / 100)
-            end, { step = 5, suffix = "%" })
+            local scaleSlider = uiGroup:addSlider("UI Scale", "Applies on release (double-click to type, right-click to reset).", 75, 130, math.floor(uiScale * 100 + 0.5), nil, {
+                step = 5,
+                suffix = "%",
+                onRelease = function(pct) UI:setScale(pct / 100) end,
+            })
             local toggleKeybind = uiGroup:addKeybind("Toggle UI Key", "Click to rebind (Esc / Backspace clears).", UI:getToggleKey(), function(kc)
                 UI:setToggleKey(kc)
                 notify("Keybind Updated", kc and ("Toggle key set to " .. kc.Name) or "Toggle key cleared (use floating pill to restore).", "info")
