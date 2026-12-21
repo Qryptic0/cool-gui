@@ -1,6 +1,6 @@
 # Cool GUI
 
-Minimal **Obsidian / Tekkit Dark Glass** Roblox UI template stripped out of [`spts-testing`](https://github.com/Qryptic0/spts-testing). No game-specific modules—just the shell, components, and a clean `Main / World / Misc` starter example.
+Minimal, polished **Obsidian Dark Glass** Roblox UI template extracted from [`spts-testing`](https://github.com/Qryptic0/spts-testing). Zero game-specific modules—just a clean shell, reusable components, and a `Main / World / Misc` starter example.
 
 ## Quick Run
 
@@ -10,35 +10,56 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/mai
 
 ## Features
 
-- Translucent dark glass window with soft dual drop shadow and crisp integer positioning
-- Smooth `RenderStepped` dragging (mouse & touch)
-- Header window controls: **Minimize**, **Maximize** (also double-click header), and **two-click Close**
-- **`RightShift`** hide/show with scale animation
-- Collapsible sidebar categories (`Main`, `World`, `Misc`) and collapsible groups
+- Translucent dark glass shell with soft dual drop shadow, integer pixel snapping, and small-screen viewport clamping
+- **Smooth `RenderStepped` dragging** (mouse & touch) + **bottom-right resize grip**
+- Header window controls: **Minimize**, **Maximize** (button + double-click header), and **two-click Close**
+- **Rebindable hide/show key** (`RightShift` default) with subtle scale pop and automatic subtitle updates
+- **Toast notifications** (`UI:notify`) with auto-dismiss progress bar, click-to-dismiss, and 4-toast cap
+- **Active-tab accent bar**, collapsible sidebar categories (`Main`, `World`, `Misc`), and collapsible groups
+- **5 built-in accent presets**: `obsidian`, `emerald`, `violet`, `amber`, `crimson`
 - Floating dropdown overlay (single-select & multi-select) that never clips inside scroll frames
 - Clean teardown on re-execute (`_CoolGUI_Teardown`) so duplicate windows and listeners don't pile up
 
 ## API Cheat Sheet
 
-Edit the `-- === EXAMPLE USAGE ===` section at the bottom of `cool_gui.lua`:
+Replace Section 3 (`-- === 3. EXAMPLE USAGE ===`) at the bottom of `cool_gui.lua`:
 
 ```lua
+local UI = CoolGUI.new({
+    title     = "My Script",
+    subtitle  = "v1 Hub",
+    version   = "v1.0",
+    glyph     = "M",
+    theme     = "obsidian", -- obsidian | emerald | violet | amber | crimson
+    toggleKey = Enum.KeyCode.RightShift,
+})
+
 local cat = UI:addCategory("Main")
 local tab = UI:addTab("General", cat)
-
 local group = tab:addGroup("Section Title", true) -- false = start collapsed
 
-group:addToggle("Toggle", "Description", false, function(state) end)
-group:addButton("Button", "Description", "Click", function() end, "default") -- default | accent | success | danger
+group:addToggle("Toggle", "Description", false, function(on) end)
+group:addButton("Button", "Description", "Run", function() end, "accent") -- default | accent | success | warning | danger
+group:addButtonRow("Actions", "Multiple buttons on one row", {
+    { text = "Save", style = "success", callback = function() end },
+    { text = "Del",  style = "danger",  callback = function() end },
+})
 group:addDropdown("Dropdown", "Description", { "A", "B", "C" }, 1, function(choice, idx) end)
 group:addMultiDropdown("Multi", "Description", { "One", "Two" }, { One = true }, function(list) end)
-group:addSlider("Slider", "Description", 0, 100, 50, function(val) end, { step = 1, suffix = "" })
+group:addSlider("Slider", "Drag or double-click value", 0, 100, 50, function(val) end, { step = 1, suffix = "" })
 group:addInput("Input", "Description", "Placeholder...", "", function(text, enterPressed) end)
+group:addKeybind("Keybind", "Click to rebind (Esc clears)", Enum.KeyCode.F, function(newKey) end, function(pressedKey) end)
 group:addLabel("Wrapped helper or status text.")
 
-UI:setStatus("Sidebar footer text")
+UI:notify("Title", "Message", "success", 3.5) -- info | success | warning | danger
+UI:setStatus("Running", "success")          -- default | success | warning | danger
+UI:setToggleKey(Enum.KeyCode.Insert)
 UI:setVisible(false)
 UI:destroy()
 ```
 
-To rebrand the window, change the `CONFIG` table near the top of `cool_gui.lua`.
+## Prompting Tip
+
+When starting a new Roblox script with an AI, paste something like:
+
+> Use my template at `https://github.com/Qryptic0/cool-gui` (`cool_gui.lua`) for the UI. Keep Sections 1 & 2 intact and only replace Section 3 with tabs for `[your features]`.
