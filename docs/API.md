@@ -1,4 +1,4 @@
-# Cool GUI — API Reference (`v3.8`)
+# Cool GUI — API Reference (`v3.9`)
 
 Quick reference for `library.lua` and optional `addons/`. *(AI agents: read the shorter [`AI_CHEATSHEET.md`](AI_CHEATSHEET.md) instead to save tokens!)*
 
@@ -8,15 +8,15 @@ Quick reference for `library.lua` and optional `addons/`. *(AI agents: read the 
 -- Latest main (cache-busted)
 local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/main/library.lua?t=" .. os.time()))()
 
--- Pinned v3.8 release (never breaks when main updates)
-local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/refs/tags/v3.8/library.lua"))()
+-- Pinned v3.9 release (never breaks when main updates)
+local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/refs/tags/v3.9/library.lua"))()
 ```
 
 ---
 
 ## `CoolGUI` Module
 
-- `CoolGUI.Version` — Library version, e.g. `"v3.8"`.
+- `CoolGUI.Version` — Library version, e.g. `"v3.9"`.
 - `CoolGUI.Themes` — Table of the 5 dark theme presets.
 - `CoolGUI.ThemeNames` — `{ "obsidian", "void", "carbon", "midnight", "slate" }`, in the order the Settings dropdown shows them.
 - `CoolGUI.new(opts?) -> UI`
@@ -52,6 +52,9 @@ table.insert(CoolGUI.ThemeNames, "ocean") -- also list it in the Settings tab
 | `search` | `boolean` | `true` | Search bar in the header covering every tab. `Ctrl+K` opens it, and so does `/` while the pointer is over the window (elsewhere `/` opens the chat) |
 | `floatingToggle` | `boolean` | `true` | Draggable reopen pill while hidden |
 | `saveWindow` | `boolean` | `true` | Persists window rect, pill pos, scale & theme in `_meta.json` |
+| `toggleKeys` | `boolean` | `true` | Right-clicking a toggle gives it a key |
+| `favorites` | `boolean` | `true` | A star next to each title pins the row to a Favorites tab |
+| `saveLog` | `boolean` | `true` | Keeps the activity log in `_log.txt` in the config folder, so it survives a server hop |
 | `notifyErrors` | `boolean` | `true` | Shows rate-limited danger toasts when callbacks throw |
 | `debug` | `boolean` | `false` | Adds a full traceback to the console warning when a callback throws |
 
@@ -60,7 +63,7 @@ table.insert(CoolGUI.ThemeNames, "ocean") -- also list it in the Settings tab
 ## `UI` Methods & Properties
 
 ### Properties
-- `UI.Version` — Library version, e.g. `"v3.8"`
+- `UI.Version` — Library version, e.g. `"v3.9"`
 - `UI.ScreenGui` — Mounted `ScreenGui` instance
 - `UI.Root` — The window's outer `Frame`
 - `UI.Theme` — Live color table (see [Theme Colors](#theme-colors)); updated in place by `setTheme`
@@ -81,7 +84,8 @@ table.insert(CoolGUI.ThemeNames, "ocean") -- also list it in the Settings tab
 - `UI:setToggleKey(keyCode | false)` / `UI:getToggleKey() -> keyCode?`
 - `UI:setStatus(text, tone?)` — `tone`: `"default"` \| `"success"` \| `"warning"` \| `"danger"`
 - `UI:resetWindow()` — Back to the starting size, centered, and resets the floating pill position
-- `UI:notify(title, message?, kind?, duration?, opts?)` — `kind`: `"info"` \| `"success"` \| `"warning"` \| `"danger"`; `duration`: seconds, `3.5` by default, `math.huge` stays until clicked; `opts`: `{ actionText, onAction }`
+- `UI:notify(title, message?, kind?, duration?, opts?)` — `kind`: `"info"` \| `"success"` \| `"warning"` \| `"danger"`; `duration`: seconds, `3.5` by default, `math.huge` stays until clicked; `opts`: `{ actionText, onAction, log }`; every toast is also added to the activity log unless `log = false`
+- `UI:log(text, kind?)` / `UI:clearLog()` — Adds a line to the activity log without a toast *(the last 100 are kept; repeats are counted)*
 - `UI:confirm(title, message, onConfirm, opts?)` — `opts`: `{ confirmText, cancelText, style }` *(one dialog at a time: a new one replaces the open one)*
 - `UI:prompt(title, placeholder, onSubmit, opts?)` — `opts`: `{ message, defaultText, confirmText, cancelText, style }`
 - `UI:createMiniHud(items, opts?) -> { frame, set(id, val, color?), setMany(map), setVisible(bool) }` — `items`: `{ { id, label, value?, color? }, ... }`; `opts`: `{ position = UDim2, visible = true }`; drag it anywhere
@@ -113,7 +117,7 @@ table.insert(CoolGUI.ThemeNames, "ocean") -- also list it in the Settings tab
   - `tab:setBadge(text, style?)` — `style`: `"default"` \| `"accent"` \| `"success"` \| `"warning"` \| `"danger"` (`""` as text hides it)
   - `tab:addGroup(title?, defaultExpanded?) -> group`
   - `tab:addConfigGroup(title?, defaultExpanded?) -> group` *(drop-in Profile / Save / Load / Two-click Del / Confirmed Reset / Export / Import / Auto-Load card)*
-  - `tab:addSettingsPreset(opts?) -> { interfaceGroup, configGroup, themeDropdown, scaleSlider, toggleKeybind }` — `opts`: `{ title?, configTitle?, toastPreview?, configs?, onTheme? }`
+  - `tab:addSettingsPreset(opts?) -> { interfaceGroup, configGroup, logGroup, themeDropdown, scaleSlider, toggleKeybind }` — `opts`: `{ title?, configTitle?, toastPreview?, configs?, log?, onTheme? }`; adds a collapsed Activity card too unless `log = false`
   - `tab:registerSearchItem(spec)` — same as `UI:registerSearchItem`, with this tab filled in
   - `tab.frame` / `group.frame` — the real instances, for adding your own next to the built-in rows
 
@@ -136,7 +140,7 @@ All flagged controls accept an optional `flag` string to auto-enroll in Save / L
 | --- | --- |
 | `group:setExpanded(bool)` | — |
 | `group:setVisible(bool)` | — *(hides or shows the whole card)* |
-| `group:addToggle(title, desc?, default, onChanged?, flag?)` | `{ row, get(), set(v), setAndApply(v) }` |
+| `group:addToggle(title, desc?, default, onChanged?, flag?, opts?)` | `{ row, get(), set(v), setAndApply(v), getKey(), setKey(kc) }` — `opts`: `{ key }`, a starting key *(users change it by right-clicking the toggle)* |
 | `group:addButton(title, desc?, btnText, onClick?, style?)` | `TextButton, UIStroke, setStyle(s)` |
 | `group:addButtonRow(title, desc?, buttons)` | `{ TextButton... }` — each spec: `{ text, style?, width?, callback?, onCreated? }` |
 | `group:addDropdown(title, desc?, options, defaultIdx?, onChanged?, flag?)` | `{ button, get(), set(idx), setOptions(list, idx?) }` *(8+ items auto-filter + `↑`/`↓`/`Enter`)* |
@@ -152,7 +156,17 @@ All flagged controls accept an optional `flag` string to auto-enroll in Save / L
 | `group:addCopyRow(title, desc?, valueOrFn, btnText?)` | `TextButton` |
 | `group:addBanner(text, kind?)` | `TextLabel` — `kind`: `"info"` \| `"success"` \| `"warning"` \| `"danger"` |
 | `group:addLabel(text, color?)` | `TextLabel` |
+| `group:addLog(opts?)` | `{ frame, add(text, kind?), clear() }` — the activity log with Copy and Clear; `opts`: `{ title, height }` |
 | `group:addRow(title, desc?, width?, height?)` | `{ row, content }` — a row with an empty `content` frame on the right (`144` × `30` by default) for your own parts; the row grows with `height` |
+
+### Toggle Keys & Favorites
+
+Both work without any code, and are remembered per user in `_meta.json`, not in config profiles.
+
+- **Toggle keys:** right-click a toggle and press a key. `Escape` or `Backspace` clears it. While the window is hidden, a short toast says what the key did. A key set with `opts.key` or `setKey` is not saved; the user's own choice wins at the next start.
+- **Favorites:** the star next to a title pins the row. The Favorites tab appears with the first pin. It shows the real row while it is open and gives it back afterwards, so `row.Parent` changes meanwhile.
+- `UI:setRowPinned(control, bool) -> boolean` — pins a row from code; `false` if it can't be pinned (labels, banners, stat grids, logs)
+- Rows are remembered by tab, group, and title, so renaming one forgets its key and pin.
 
 ### Turning Rows Off or Hiding Them
 

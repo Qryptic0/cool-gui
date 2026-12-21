@@ -1,4 +1,4 @@
--- Cool GUI Example (v3.8) — ultra-compact starter using addSettingsPreset().
+-- Cool GUI Example (v3.9) — ultra-compact starter using addSettingsPreset().
 -- Copy this file as the base for any new Roblox script.
 
 local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/main/library.lua?t=" .. os.time()))()
@@ -32,6 +32,7 @@ controls:addToggle("Example Toggle", "Simple on/off switch.", false, function(on
     stats.set("state", on and "ON" or "OFF", on and UI.Theme.SuccessText or UI.Theme.TextPrimary)
     tabMain:setBadge(on and "ON" or "", "success")
     UI:setStatus("Toggle: " .. (on and "ON" or "OFF"), on and "success" or "default")
+    UI:log("Example Toggle " .. (on and "on" or "off")) -- listed under Settings > Activity
 end, "exampleToggle")
 controls:addButton("Example Button", "Runs a callback and fires a toast.", "Run", function()
     UI:notify("Action Complete", "Button callback fired cleanly.", "success")

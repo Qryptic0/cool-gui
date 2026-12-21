@@ -2,6 +2,15 @@
 
 All notable changes to **Cool GUI** are documented here.
 
+## v3.9 (Toggle Keys, Favorites & Activity Log)
+Scripts written for v3.8 keep working as they are, and get all three without a change.
+
+**Added**
+- **A key on any toggle:** right-click it and press a key. A badge shows the key, `Escape` clears it, and it is remembered. Scripts can set a starting key with `{ key = Enum.KeyCode.F }`, and read or change it with `getKey()` / `setKey()`.
+- **Favorites:** a star next to each title pins the row to a Favorites tab at the top of the sidebar. The tab shows the real row, not a copy. `UI:setRowPinned(control, bool)` does it from code.
+- **Activity log:** every toast, and anything added with `UI:log(text, kind?)`, with the time it happened. It is in the settings preset (`log = false` leaves it out) or anywhere with `group:addLog()`. The last 100 lines are saved, so they are still there after a server hop.
+- `toggleKeys`, `favorites`, and `saveLog` options to turn each one off, and `{ log = false }` to keep a toast out of the log.
+
 ## v3.8 (Hubs Side by Side, Disabled & Hidden Rows, Custom Rows)
 Scripts written for v3.7 keep working as they are: no function was renamed or removed.
 

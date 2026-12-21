@@ -1,4 +1,4 @@
--- Cool GUI Library (v3.8)
+-- Cool GUI Library (v3.9)
 -- Minimal, polished Dark Glass UI library for Roblox scripts.
 -- API & guide: https://github.com/Qryptic0/cool-gui
 --
@@ -8,11 +8,13 @@
 --   Double-click header  Maximize / restore
 --   RightShift (default) Show / hide (rebindable via UI:setToggleKey)
 --   / or Ctrl+K          Search every tab (Up / Down / Enter to jump); / is the chat's key unless the pointer is over the window
+--   Right-click a toggle Give it a key (Escape / Backspace clears it)
+--   Star next to a title Pin the row to the Favorites tab
 --   Floating pill        Appears when hidden (position saved)
 --   Escape               Closes the top layer: dialog, color picker, dropdown, search (Roblox opens its menu too, unless you are typing)
 --   Close button         Two-click confirm (prevents accidental unload)
 
-local VERSION = "v3.8"
+local VERSION = "v3.9"
 
 local Players = game:GetService("Players")
 if not game:IsLoaded() then pcall(function() game.Loaded:Wait() end) end
@@ -250,6 +252,11 @@ function CoolGUI.new(opts)
         SaveWindow     = (opts.saveWindow ~= false),
         Debug          = (opts.debug == true),
         NotifyErrors   = (opts.notifyErrors ~= false),
+        ToggleKeys     = (opts.toggleKeys ~= false),
+        Favorites      = (opts.favorites ~= false),
+        SaveLog        = (opts.saveLog ~= false),
+        Pins           = {}, -- row ids in the order they were pinned
+        KeyOf          = {}, -- row id -> key name the user gave a toggle ("" = cleared)
     }
 
     local globalEnv = (type(getgenv) == "function" and getgenv()) or _G
@@ -375,6 +382,12 @@ function CoolGUI.new(opts)
                 if type(data.theme) == "string" and THEMES[data.theme] then cfg.Theme = data.theme end
                 if type(data.window) == "table" then savedWindow = data.window end
                 if type(data.floatPos) == "table" then savedFloatPos = data.floatPos end
+                for _, id in ipairs(type(data.favorites) == "table" and data.favorites or {}) do
+                    if type(id) == "string" then table.insert(cfg.Pins, id) end
+                end
+                for id, key in pairs(type(data.toggleKeys) == "table" and data.toggleKeys or {}) do
+                    if type(id) == "string" and type(key) == "string" then cfg.KeyOf[id] = key end
+                end
                 if type(data.uiScale) == "number" then uiScale = math.clamp(data.uiScale, 0.75, 1.35) end
             end
         end
@@ -459,6 +472,8 @@ function CoolGUI.new(opts)
             uiScale = uiScale,
             window = cfg.SaveWindow and savedWindow or nil,
             floatPos = cfg.SaveWindow and savedFloatPos or nil,
+            favorites = #cfg.Pins > 0 and cfg.Pins or nil,
+            toggleKeys = next(cfg.KeyOf) and cfg.KeyOf or nil,
         }
         local okE, json = pcall(function() return HttpService:JSONEncode(payload) end)
         if not okE then return false end
@@ -744,7 +759,7 @@ function CoolGUI.new(opts)
         paint(headerLine, { BackgroundTransparency = math.min(1, THEME.DividerAlpha + 0.02) }, 0.2)
     end, headerLine)
 
-    -- Delayed fade-in hover tooltip (only for text that had to be cut short)
+    -- Delayed fade-in hover tooltip (for text that had to be cut short, and hints)
     local Tooltip = make("TextLabel", {
         Name = "RowTooltip", AutomaticSize = Enum.AutomaticSize.Y, Size = UDim2.fromOffset(260, 0),
         BackgroundColor3 = THEME.GroupBg, BackgroundTransparency = 1, BorderSizePixel = 0,
@@ -762,19 +777,23 @@ function CoolGUI.new(opts)
         tooltipOwner = nil
         Tooltip.Visible = false
     end
-    local function attachTooltip(lbl)
+    local function attachTooltip(lbl, tip) -- tip() returns other text to show, or nil for none
         lbl.MouseEnter:Connect(function()
-            if lbl.Text == "" or lbl.TextFits then return end
+            if tip then
+                if not tip() then return end
+            elseif lbl.Text == "" or lbl.TextFits then return end
             hideTooltip()
             tooltipOwner = lbl
             task.delay(0.32, function()
-                if isTornDown or tooltipOwner ~= lbl or Tooltip.Visible or not lbl.Parent or lbl.TextFits then return end
+                if isTornDown or tooltipOwner ~= lbl or Tooltip.Visible or not lbl.Parent or (not tip and lbl.TextFits) then return end
+                local text = tip and tip() or (not tip and lbl.Text)
+                if not text then return end
                 local at, size, screen = onPopupLayer(lbl)
                 local w = math.clamp(size.X + 20, 200, 320)
                 local x = math.clamp(at.X, 6, math.max(6, screen.X - w - 6))
                 local y = at.Y + size.Y + 6
                 if y + 60 > screen.Y then y = math.max(6, at.Y - 40) end
-                Tooltip.Text, Tooltip.Size, Tooltip.Position = lbl.Text, UDim2.fromOffset(w, 0), UDim2.fromOffset(math.floor(x), math.floor(y))
+                Tooltip.Text, Tooltip.Size, Tooltip.Position = text, UDim2.fromOffset(w, 0), UDim2.fromOffset(math.floor(x), math.floor(y))
                 Tooltip.BackgroundTransparency, Tooltip.TextTransparency, tipStroke.Transparency = 1, 1, 1
                 Tooltip.Visible = true
                 tween(Tooltip, { BackgroundTransparency = 0.04, TextTransparency = 0 }, 0.14)
@@ -1005,6 +1024,50 @@ function CoolGUI.new(opts)
         end
     end
 
+    -- Activity log: every toast and UI:log() line, kept in _log.txt so it survives a server hop
+    do
+        local path, entries, views = cfgDir .. "/_log.txt", {}, {}
+        local saving = false
+        hub.logEntries, hub.logViews = entries, views
+        if cfg.SaveLog and fsRead and fsIsFile and fsIsFile(path) then
+            local ok, list = pcall(function() return HttpService:JSONDecode(fsRead(path)) end)
+            for _, e in ipairs(ok and type(list) == "table" and list or {}) do
+                if type(e) == "table" and type(e.text) == "string" and type(e.time) == "number" then
+                    table.insert(entries, { time = e.time, text = e.text, kind = type(e.kind) == "string" and e.kind or "info", count = tonumber(e.count) or 1 })
+                end
+            end
+        end
+        function hub.saveLog()
+            if not saving then return end
+            saving = false
+            ensureDir(cfgDir)
+            pcall(function() fsWrite(path, HttpService:JSONEncode(entries)) end)
+        end
+        local function changed()
+            for _, sync in ipairs(views) do sync() end
+            if saving or not (cfg.SaveLog and fsWrite) then return end
+            saving = true
+            task.delay(1.5, hub.saveLog)
+        end
+        function hub.log(text, kind)
+            text = tostring(text)
+            if #text > 300 then text = text:sub(1, utf8.offset(text, 0, 298) - 1) .. "..." end
+            kind = kind and tostring(kind) or "info"
+            local last = entries[#entries]
+            if last and last.text == text and last.kind == kind then
+                last.count += 1; last.time = os.time()
+            else
+                table.insert(entries, { time = os.time(), text = text, kind = kind, count = 1 })
+                if #entries > 100 then table.remove(entries, 1) end
+            end
+            changed()
+        end
+        function hub.clearLog() table.clear(entries); changed() end
+        function hub.logTime(e)
+            return os.date(os.date("%x", e.time) == os.date("%x") and "%H:%M" or "%d %b %H:%M", e.time)
+        end
+    end
+
     -- Toast notification stack (dedup + optional action button)
     local ToastStack = make("Frame", {
         Name = "ToastStack", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -18, 1, -18),
@@ -1034,6 +1097,7 @@ function CoolGUI.new(opts)
         for k, ts in pairs(recentToasts) do if now - ts >= 1 then recentToasts[k] = nil end end
         if recentToasts[dedupKey] then return end
         recentToasts[dedupKey] = now
+        if not (nOpts and nOpts.log == false) then hub.log(mStr ~= "" and (tStr .. ": " .. mStr) or tStr, kind) end
 
         toastSeq += 1
         local dur, accent = tonumber(duration) or 3.5, toastColor(kind)
@@ -2000,6 +2064,229 @@ function CoolGUI.new(opts)
         end
         return api
     end
+    function rowTools.warnConflict(entry, kc, isToggleKey)
+        if not kc then return end
+        local taken = (cfg.ToggleKey == kc and not isToggleKey) and "Toggle UI Key" or nil
+        for _, other in ipairs(keybindListeners) do
+            if not taken and other ~= entry and other.key == kc then taken = tostring(other.label) end
+        end
+        if not taken then return end
+        warn("[CoolGUI] Key '" .. kc.Name .. "' conflicts with '" .. taken .. "'.")
+        notify("Key Conflict", keyName(kc) .. " is already bound to '" .. taken .. "'.", "warning", 3)
+    end
+
+    -- Right-click on a toggle: the next key pressed switches it from then on. The badge appears with the first key.
+    function rowTools.addToggleKey(row, title, track, hit, defaultKey, flip)
+        local entry = { label = title, row = row }
+        local badge, stroke, mine = nil, nil, {}
+        local textSize = row.textCol.Size
+        function entry.callback()
+            local on = flip()
+            if not Root.Visible then notify(title, on and "On" or "Off", on and "success" or "info", 1.6) end
+        end
+        local function paintBadge(text)
+            if not badge then
+                if not text then return end
+                badge, stroke = makePillButton(row.obj, UDim2.fromOffset(26, 22), UDim2.new(), "", "default", function() mine.begin() end)
+                badge.Name, badge.TextSize, badge.ZIndex, mine.button = "KeyBadge", FONT.caption, 3, badge
+            end
+            badge.Visible = text ~= nil
+            local w = text and buttonWidth(text, 14, 26, 92) or 0
+            if text then badge.Text, badge.Size, badge.Position = text, UDim2.fromOffset(w, 22), UDim2.new(1, -(w + 64), 0.5, -11) end
+            row.textCol.Size = UDim2.new(1, textSize.X.Offset - (text and w + 4 or 0), 0, textSize.Y.Offset)
+        end
+        local function forget()
+            local i = table.find(keybindListeners, entry)
+            if i then table.remove(keybindListeners, i) end
+        end
+        local function setKey(kc)
+            forget()
+            entry.key = kc
+            if kc then table.insert(keybindListeners, entry) end
+            paintBadge(kc and keyName(kc) or nil)
+        end
+        local function changeKey(kc)
+            setKey(kc)
+            cfg.KeyOf[row.id] = (kc and kc.Name) or (defaultKey and "") or nil
+            writeMeta()
+        end
+        function mine.finish(newKey) -- false keeps the current key, nil clears it
+            capture = nil
+            tween(stroke, { Color = THEME.BorderSoft, Transparency = THEME.BorderSoftAlpha }, 0.12)
+            if newKey == false then paintBadge(entry.key and keyName(entry.key) or nil); return end
+            changeKey(newKey)
+            rowTools.warnConflict(entry, newKey)
+        end
+        function mine.begin()
+            if capture == mine then mine.finish(false); return end
+            closePopups()
+            if capture then capture.finish(false) end
+            paintBadge("Press key...")
+            capture = mine
+            tween(stroke, { Color = THEME.Accent, Transparency = 0 }, 0.12)
+        end
+        hit.InputBegan:Connect(function(inp)
+            if cfg.ToggleKeys and inp.UserInputType == Enum.UserInputType.MouseButton2 then mine.begin() end
+        end)
+        if cfg.ToggleKeys then
+            attachTooltip(track, function()
+                if capture or row.disabled then return nil end
+                return entry.key and "Right-click to change its key." or "Right-click to give this a key."
+            end)
+        end
+        row.obj.Destroying:Connect(forget)
+        local saved = cfg.ToggleKeys and cfg.KeyOf[row.id] or nil
+        local key = defaultKey
+        if saved then
+            local ok, kc = pcall(function() return Enum.KeyCode[saved] end)
+            key = ok and saved ~= "" and kc or nil
+        end
+        if key then setKey(key) end
+        return function() return entry.key end, setKey
+    end
+
+    -- Favorites. A pinned row is not copied: the Favorites tab borrows the real one while it is open and gives it back
+    -- when another tab opens, so it can never be out of step with the original.
+    do
+        local byId = setmetatable({}, { __mode = "v" })
+        local favTab, favPage, emptyLbl = nil, nil, nil
+        local borrowed, cards = {}, {}
+
+        function rowTools.paintFavorites() -- shows what is not hidden at home, with a line above every row but the first
+            for _, card in ipairs(cards) do
+                local any = false
+                for _, item in ipairs(card.items) do
+                    local shown = not item.row.hidden and item.row.group.Visible
+                    item.row.obj.Visible = shown
+                    item.div.Visible = shown and any
+                    any = any or shown
+                end
+                card.frame.Visible = any
+            end
+        end
+        local function giveBack()
+            local rows, old = borrowed, cards
+            borrowed, cards = {}, {}
+            for _, row in ipairs(rows) do
+                row.borrowed, row.hovered = false, false
+                if row.star and not row.pinned then row.star.Visible = isTouchOnly end
+                if row.obj.Parent == nil then continue end -- destroyed meanwhile
+                if row.group:IsDescendantOf(ScreenGui) then
+                    row.obj.LayoutOrder, row.obj.Parent = row.order, row.group
+                    row.refresh()
+                else
+                    row.obj:Destroy() -- its group was destroyed while the row was here
+                end
+            end
+            for _, card in ipairs(old) do card.frame:Destroy() end
+        end
+        local function borrow()
+            local cardOf = {}
+            for _, id in ipairs(cfg.Pins) do
+                local row = byId[id]
+                if not row or row.obj.Parent == nil then continue end
+                local where = row.groupName ~= "" and (row.tabName .. "  •  " .. row.groupName) or row.tabName
+                local card = cardOf[where]
+                if not card then
+                    local frame = make("Frame", { Name = "FavoriteCard", Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = THEME.GroupBg, BorderSizePixel = 0, LayoutOrder = #cards + 1 }, favPage)
+                    addCorner(frame, RADIUS.lg); addStroke(frame, "BorderSoft", 1)
+                    make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder }, frame)
+                    bindSurface(frame, "BackgroundColor3", "GroupBg")
+                    addPad(make("TextLabel", { Size = UDim2.new(1, 0, 0, 30), BackgroundTransparency = 1, Text = where, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, TextColor3 = THEME.TextMuted, Font = Enum.Font.BuilderSansBold, TextSize = FONT.caption }, frame), 4, 14, 0, 14)
+                    card = { frame = frame, items = {} }
+                    cardOf[where] = card
+                    table.insert(cards, card)
+                end
+                local n = #card.items + 1
+                table.insert(card.items, { row = row, div = makeDivider(card.frame, n * 2 - 1) })
+                row.borrowed = true
+                row.refresh()
+                row.obj.LayoutOrder, row.obj.Parent = n * 2, card.frame
+                table.insert(borrowed, row)
+            end
+            emptyLbl.Visible = #borrowed == 0
+            rowTools.paintFavorites()
+        end
+        local function showTab()
+            local any = false
+            for _, id in ipairs(cfg.Pins) do any = any or byId[id] ~= nil end
+            if any and not favTab then -- made with the first pin, above every category
+                local api = UI:addTab("Favorites")
+                favTab, favPage = tabOf[api], api.frame
+                favTab.btn.LayoutOrder = -1
+                favTab.gap = make("Frame", { Size = UDim2.new(1, 0, 0, 3), BackgroundTransparency = 1, LayoutOrder = 0 }, SideList) -- same air as above a category
+                emptyLbl = make("TextLabel", { Size = UDim2.new(1, 0, 0, 60), BackgroundTransparency = 1, Text = "Nothing pinned. Point at a row and click the star next to its title.", TextWrapped = true, TextColor3 = THEME.TextMuted, Font = Enum.Font.BuilderSans, TextSize = FONT.body, Visible = false }, favPage)
+            end
+            if not favTab then return end
+            favTab.btn.Visible = any or activeTab == favTab
+            favTab.gap.Visible = favTab.btn.Visible
+        end
+        local function reload() -- after a change while the tab is open
+            if not favTab or activeTab ~= favTab then return end
+            closePopups(); giveBack(); borrow()
+        end
+        function rowTools.onTab(tabObj)
+            if #borrowed > 0 then giveBack() end
+            if favTab then
+                showTab()
+                if tabObj == favTab then borrow() end
+            end
+        end
+        local function paintStar(row)
+            local star = row.star
+            if not star then return end
+            local pinned = row.pinned == true
+            star.Text = pinned and "★" or "☆"
+            star.TextColor3 = pinned and THEME.WarningText or THEME.TextMuted
+            star.Visible = pinned or row.hovered == true or isTouchOnly
+        end
+        local function addStar(row)
+            if row.star then return end
+            local lbl = row.titleLbl
+            local star = make("TextButton", { Name = "Star", Size = UDim2.fromOffset(20, 18), BackgroundTransparency = 1, Text = "☆", TextColor3 = THEME.TextMuted, Font = Enum.Font.BuilderSans, TextSize = 15, AutoButtonColor = false, ZIndex = 3 }, lbl)
+            row.star = star
+            local function place() -- right after the title, or over its end if it is cut short
+                star.Position = UDim2.fromOffset(math.floor(math.clamp(lbl.TextBounds.X, 0, math.max(0, lbl.AbsoluteSize.X - 20 * uiScale)) / math.max(0.1, uiScale)) + 3, 0)
+            end
+            place()
+            lbl:GetPropertyChangedSignal("TextBounds"):Connect(place)
+            lbl:GetPropertyChangedSignal("AbsoluteSize"):Connect(place)
+            star.Activated:Connect(function() rowTools.setPinned(row, not row.pinned) end)
+            onThemeChange(function() paintStar(row) end, star)
+        end
+        function rowTools.setPinned(row, on)
+            if not row or not row.id or not cfg.Favorites then return false end
+            if (row.pinned == true) == on then return true end
+            local i = table.find(cfg.Pins, row.id)
+            if on and not i then table.insert(cfg.Pins, row.id) elseif i and not on then table.remove(cfg.Pins, i) end
+            row.pinned = on
+            addStar(row); paintStar(row)
+            showTab(); reload()
+            writeMeta()
+            return true
+        end
+        function UI:setRowPinned(control, on) return rowTools.setPinned(rowTools.find(control), on and true or false) end
+        -- The name a row is remembered by between sessions
+        function rowTools.name(row, title, titleLbl)
+            if title == "" then return end
+            local id, base, n = nil, row.tabName .. "/" .. row.groupName .. "/" .. title, 1
+            repeat
+                id = n == 1 and base or (base .. "#" .. n)
+                n += 1
+            until not byId[id] or byId[id].obj.Parent == nil
+            byId[id] = row
+            row.id, row.titleLbl = id, titleLbl
+            if not cfg.Favorites then return end
+            row.obj.MouseEnter:Connect(function() row.hovered = true; addStar(row); paintStar(row) end)
+            row.obj.MouseLeave:Connect(function() row.hovered = false; paintStar(row) end)
+            row.pinned = table.find(cfg.Pins, id) ~= nil
+            if row.pinned or isTouchOnly then addStar(row); paintStar(row) end
+            if row.pinned then showTab(); reload() end
+        end
+    end
+
+    function UI:log(text, kind) hub.log(text, kind) end
+    function UI:clearLog() hub.clearLog() end
     function UI:bindSurface(obj, prop, token, alphaToken, dur) bindSurface(obj, prop, token, alphaToken, dur) end
     function UI:onThemeChange(fn, owner) onThemeChange(fn, owner) end
     function UI:tween(obj, props, dur) return tween(obj, props, dur) end
@@ -2339,6 +2626,7 @@ function CoolGUI.new(opts)
             previous.page.Visible = false
             paintTab(previous, tween, 0.14)
         end
+        rowTools.onTab(tabObj)
         if tabObj.category then tabObj.category.setExpanded(true) end
         if not tabObj.page.Visible then
             tabObj.page.Position = UDim2.fromOffset(0, 8)
@@ -2445,11 +2733,12 @@ function CoolGUI.new(opts)
             local function refreshRows() -- a line goes above every row shown except the first
                 local anyAbove = false
                 for _, e in ipairs(rowEntries) do
-                    local shown = expanded and not e.hidden
-                    e.obj.Visible = shown
+                    local shown = expanded and not e.hidden and not e.borrowed
+                    if not e.borrowed then e.obj.Visible = shown end
                     if e.div then e.div.Visible = shown and anyAbove end
                     anyAbove = anyAbove or (shown and e.obj.Parent ~= nil)
                 end
+                rowTools.paintFavorites()
             end
             local function setExpanded(v)
                 if expanded == v then return end
@@ -2486,7 +2775,7 @@ function CoolGUI.new(opts)
                 itemCount += 1
                 obj.LayoutOrder, obj.Visible = itemCount, expanded
                 obj.Parent = group
-                local entry = { obj = obj, div = div, group = group, hidden = false, disabled = false, refresh = refreshRows }
+                local entry = { obj = obj, div = div, group = group, order = itemCount, tabName = name, groupName = headerTitle, hidden = false, disabled = false, refresh = refreshRows }
                 table.insert(rowEntries, entry)
                 rowTools.add(entry)
                 if title and tostring(title) ~= "" then
@@ -2508,11 +2797,14 @@ function CoolGUI.new(opts)
                 local textCol = make("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -(rightPad + 22), 0, h), AutomaticSize = Enum.AutomaticSize.Y, ZIndex = 2 }, row)
                 addPad(textCol, 9, 0, 10, 0)
                 make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 2) }, textCol)
-                attachTooltip(make("TextLabel", { Size = UDim2.new(1, 0, 0, 18), BackgroundTransparency = 1, Text = tostring(title or ""), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, TextColor3 = THEME.TextPrimary, Font = Enum.Font.BuilderSansBold, TextSize = FONT.title, LayoutOrder = 1 }, textCol))
+                local titleLbl = make("TextLabel", { Size = UDim2.new(1, 0, 0, 18), BackgroundTransparency = 1, Text = tostring(title or ""), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, TextColor3 = THEME.TextPrimary, Font = Enum.Font.BuilderSansBold, TextSize = FONT.title, LayoutOrder = 1 }, textCol)
+                attachTooltip(titleLbl)
                 if desc then
                     make("TextLabel", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Text = desc, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true, TextColor3 = THEME.TextSecondary, Font = Enum.Font.BuilderSans, TextSize = FONT.body, LayoutOrder = 2 }, textCol)
                 end
                 placeRow(row, title, desc)
+                rowOf[row].textCol = textCol
+                rowTools.name(rowOf[row], tostring(title or ""), titleLbl)
                 return row
             end
 
@@ -2521,6 +2813,7 @@ function CoolGUI.new(opts)
             function groupApi:setVisible(v)
                 if group.Visible and not v then for _, e in ipairs(rowEntries) do rowTools.letGo(e) end end
                 group.Visible = v and true or false
+                rowTools.paintFavorites()
             end
 
             -- A row with an empty space on the right for the script's own parts
@@ -2531,7 +2824,7 @@ function CoolGUI.new(opts)
                 return withRow(row, { row = row, content = content })
             end
 
-            function groupApi:addToggle(title, desc, defaultVal, onChanged, flag)
+            function groupApi:addToggle(title, desc, defaultVal, onChanged, flag, tOpts)
                 local row = makeRow(title, desc, 72)
                 local initVal, state = (defaultVal == true), (defaultVal == true)
                 local hit = make("TextButton", { Size = UDim2.new(1, -8, 1, -4), Position = UDim2.fromOffset(4, 2), BackgroundColor3 = THEME.RowHover, BackgroundTransparency = 1, BorderSizePixel = 0, AutoButtonColor = false, Text = "", ZIndex = 1 }, row)
@@ -2556,10 +2849,16 @@ function CoolGUI.new(opts)
                     setVisual(val)
                     if onChanged then safeCall(title, onChanged, state) end
                 end
-                hit.Activated:Connect(function() setAndApply(not state); if flag then scheduleAutoSave() end end)
+                local function flip()
+                    setAndApply(not state)
+                    if flag then scheduleAutoSave() end
+                    return state
+                end
+                hit.Activated:Connect(flip)
+                local getKey, setKey = rowTools.addToggleKey(rowOf[row], title, trackBg, hit, tOpts and tOpts.key or nil, flip)
 
                 registerFlag(flag, { kind = "toggle", default = initVal, get = function() return state end, apply = function(v) if type(v) == "boolean" then setAndApply(v) end end })
-                return withRow(row, { row = row, get = function() return state end, set = setVisual, setAndApply = setAndApply })
+                return withRow(row, { row = row, get = function() return state end, set = setVisual, setAndApply = setAndApply, getKey = getKey, setKey = setKey })
             end
 
             function groupApi:addButton(title, desc, btnText, onClick, style)
@@ -2778,22 +3077,12 @@ function CoolGUI.new(opts)
                     local i = table.find(keybindListeners, entry)
                     if i then table.remove(keybindListeners, i) end
                 end)
-                local function warnConflict(kc)
-                    if not kc then return end
-                    local taken = (cfg.ToggleKey == kc and not isToggleKey) and "Toggle UI Key" or nil
-                    for _, other in ipairs(keybindListeners) do
-                        if not taken and other ~= entry and other.key == kc then taken = tostring(other.label) end
-                    end
-                    if not taken then return end
-                    warn("[CoolGUI] Key '" .. kc.Name .. "' conflicts with '" .. taken .. "'.")
-                    notify("Key Conflict", keyName(kc) .. " is already bound to '" .. taken .. "'.", "warning", 3)
-                end
                 local function setKey(kc)
                     entry.key = kc; btn.Text = keyName(kc)
                 end
                 local function changeKey(kc)
                     setKey(kc)
-                    warnConflict(kc)
+                    rowTools.warnConflict(entry, kc, isToggleKey)
                     if onChanged then safeCall(title, onChanged, kc) end
                     if flag then scheduleAutoSave() end
                 end
@@ -3015,6 +3304,60 @@ function CoolGUI.new(opts)
                 return withRow(wrap, { frame = wrap, set = set, setMany = function(map) for id, val in pairs(map) do set(id, val) end end })
             end
 
+            function groupApi:addLog(lOpts)
+                lOpts = lOpts or {}
+                groupApi:addButtonRow(lOpts.title or "Activity Log", "Notifications and events, newest first.", {
+                    { text = "Copy", callback = function()
+                        local lines = {}
+                        for i = #hub.logEntries, 1, -1 do
+                            local e = hub.logEntries[i]
+                            table.insert(lines, hub.logTime(e) .. "  " .. e.text .. (e.count > 1 and ("  (x" .. e.count .. ")") or ""))
+                        end
+                        local ok = fsClipboard ~= nil and pcall(fsClipboard, table.concat(lines, "\n"))
+                        notify(ok and "Log Copied" or "Clipboard Unavailable", ok and (#lines .. " lines.") or "This executor cannot copy text.", ok and "success" or "warning", 2, { log = false })
+                    end },
+                    { text = "Clear", callback = hub.clearLog },
+                })
+                local wrap = makeBlock(10)
+                local list = make("ScrollingFrame", {
+                    Name = "LogList", Size = UDim2.new(1, 0, 0, lOpts.height or 200), BackgroundColor3 = THEME.InputBg, BorderSizePixel = 0, AutomaticCanvasSize = Enum.AutomaticSize.Y,
+                    CanvasSize = UDim2.new(), ScrollBarThickness = 3, ScrollBarImageColor3 = THEME.ScrollBar, ScrollBarImageTransparency = 0.45,
+                }, wrap)
+                addCorner(list, RADIUS.md); addStroke(list, "BorderSoft", 1); addPad(list, 8, 12, 8, 11)
+                bindSurface(list, "BackgroundColor3", "InputBg"); bindSurface(list, "ScrollBarImageColor3", "ScrollBar", nil, 0)
+                make("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }, list)
+                local emptyLbl = make("TextLabel", { Size = UDim2.new(1, 0, 0, 20), BackgroundTransparency = 1, Text = "Nothing has happened yet.", TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = THEME.TextMuted, Font = Enum.Font.BuilderSans, TextSize = FONT.body }, list)
+                local lines, order = {}, 0 -- entry -> { frame, dot, text, time }
+                local function sync() -- only while it can be seen
+                    if isTornDown or not (wrap.Visible and page.Visible) then return end
+                    local gone = table.clone(lines)
+                    for _, e in ipairs(hub.logEntries) do
+                        local l = lines[e]
+                        gone[e] = nil
+                        if not l then
+                            order -= 1 -- newest on top
+                            l = { frame = make("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = order }, list) }
+                            l.dot = make("Frame", { Size = UDim2.fromOffset(6, 6), Position = UDim2.fromOffset(0, 5), BackgroundColor3 = toastColor(e.kind), BorderSizePixel = 0 }, l.frame)
+                            addCorner(l.dot, RADIUS.pill)
+                            l.text = make("TextLabel", { Size = UDim2.new(1, -96, 0, 0), Position = UDim2.fromOffset(14, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true, TextColor3 = THEME.TextPrimary, Font = Enum.Font.BuilderSansMedium, TextSize = FONT.body }, l.frame)
+                            l.time = make("TextLabel", { Size = UDim2.fromOffset(78, 16), AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), BackgroundTransparency = 1, TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = THEME.TextMuted, Font = Enum.Font.BuilderSans, TextSize = FONT.caption }, l.frame)
+                            lines[e] = l
+                        end
+                        l.text.Text = e.text .. (e.count > 1 and ("  (x" .. e.count .. ")") or "")
+                        l.time.Text = hub.logTime(e)
+                    end
+                    for e, l in pairs(gone) do l.frame:Destroy(); lines[e] = nil end
+                    emptyLbl.Visible = #hub.logEntries == 0
+                end
+                table.insert(hub.logViews, sync)
+                wrap.Destroying:Connect(function() table.remove(hub.logViews, table.find(hub.logViews, sync)) end)
+                wrap:GetPropertyChangedSignal("Visible"):Connect(sync)
+                page:GetPropertyChangedSignal("Visible"):Connect(sync)
+                onThemeChange(function() for e, l in pairs(lines) do paint(l.dot, { BackgroundColor3 = toastColor(e.kind) }, 0.2) end end, wrap)
+                sync()
+                return withRow(wrap, { frame = wrap, add = hub.log, clear = hub.clearLog })
+            end
+
             function groupApi:addLabel(text, color)
                 text = tostring(text or "")
                 return make("TextLabel", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Text = text, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true, TextColor3 = color or THEME.TextSecondary, Font = Enum.Font.BuilderSansMedium, TextSize = FONT.body }, makeBlock(10, text))
@@ -3122,7 +3465,12 @@ function CoolGUI.new(opts)
                 { text = "Unload", style = "danger",  callback = function() UI:destroy() end },
             })
             local cfgGroup = (sOpts.configs ~= false) and pageApi:addConfigGroup(sOpts.configTitle or "Configs", true) or nil
-            return { interfaceGroup = uiGroup, configGroup = cfgGroup, themeDropdown = themeDrop, scaleSlider = scaleSlider, toggleKeybind = toggleKeybind }
+            local logGroup = nil
+            if sOpts.log ~= false then
+                logGroup = pageApi:addGroup("Activity", false)
+                logGroup:addLog()
+            end
+            return { interfaceGroup = uiGroup, configGroup = cfgGroup, logGroup = logGroup, themeDropdown = themeDrop, scaleSlider = scaleSlider, toggleKeybind = toggleKeybind }
         end
 
         return pageApi
@@ -3131,6 +3479,7 @@ function CoolGUI.new(opts)
     -- Teardown (Close button, UI:destroy(), starting the same hub again, or the ScreenGui being removed)
     teardownAll = function(alreadyDestroying)
         if isTornDown then return end
+        hub.saveLog()
         flushAutoSave() -- keeps a change made in the last moment before closing
         isTornDown = true
         for stop in pairs(table.clone(liveDrags)) do stop(false) end

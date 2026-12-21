@@ -105,14 +105,14 @@ for name in string.gmatch([[Activated MouseEnter MouseLeave MouseButton1Down Mou
     Focused FocusLost Destroying RenderStepped WindowFocusReleased PlayerAdded PlayerRemoving Idled Loaded]], "%S+") do EVENTS[name] = true end
 for name in string.gmatch([[Name Parent ClassName Size Position AnchorPoint AutomaticSize BackgroundColor3 BackgroundTransparency
     BorderSizePixel Visible Active ZIndex LayoutOrder Rotation ClipsDescendants AbsoluteSize AbsolutePosition Text TextColor3 TextSize Font
-    TextWrapped TextTruncate TextXAlignment TextYAlignment TextTransparency TextFits AutoButtonColor PlaceholderText PlaceholderColor3
+    TextWrapped TextTruncate TextXAlignment TextYAlignment TextTransparency TextFits TextBounds AutoButtonColor PlaceholderText PlaceholderColor3
     ClearTextOnFocus CanvasPosition CanvasSize AutomaticCanvasSize ScrollBarThickness ScrollBarImageColor3 ScrollBarImageTransparency
     CornerRadius Color Thickness Transparency ApplyStrokeMode PaddingTop PaddingRight PaddingBottom PaddingLeft Padding FillDirection
     HorizontalAlignment VerticalAlignment SortOrder MaxSize MinSize Scale ResetOnSpawn ZIndexBehavior DisplayOrder TouchEnabled MouseEnabled
     DisplayName LocalPlayer PlaceId JobId CurrentCamera ViewportSize]], "%S+") do PROPS[name] = true end
 local GUI = { Frame = true, TextLabel = true, TextButton = true, TextBox = true, ScrollingFrame = true }
 local DEFAULTS = {
-    Visible = true, Text = "", TextFits = true, TextColor3 = Color3.new(), PlaceholderColor3 = Color3.new(), BackgroundColor3 = Color3.new(),
+    Visible = true, Text = "", TextFits = true, TextBounds = v2(40, 14), TextColor3 = Color3.new(), PlaceholderColor3 = Color3.new(), BackgroundColor3 = Color3.new(),
     Color = Color3.new(), Transparency = 0, BackgroundTransparency = 0, Scale = 1, Rotation = 0, DisplayOrder = 0, CanvasPosition = v2(0, 0),
     Position = UDim2.new(), Size = UDim2.new(), AbsolutePosition = v2(0, 0), AbsoluteSize = v2(100, 20),
 }

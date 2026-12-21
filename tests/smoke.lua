@@ -234,7 +234,71 @@ newer = CoolGUI.new({ configFolder = "Folder" })
 check("so is one that never had a name", unnamed.closed and newer.ScreenGui.Name == "Folder"); newer:destroy()
 mouse = v2(0, 0)
 
--- 8. A script error is reported, not thrown; closing leaves nothing behind
+-- 8. Keys on toggles, Favorites, activity log: used, then remembered by the next start
+local function build(folder)
+    local ui = CoolGUI.new({ guiName = "Nine", configFolder = folder or "Nine" })
+    local page = ui:addTab("Farm", ui:addCategory("Main"))
+    local farm = page:addGroup("Auto", true)
+    local t1 = farm:addToggle("Farm mobs", "Desc", false, log("mobs"), "mobs")
+    local t2 = farm:addToggle("Quests", "Desc", false, log("quests"), nil, { key = Enum.KeyCode.Q })
+    local sl = farm:addSlider("Speed", "Desc", 0, 10, 5)
+    local more = ui:addTab("More", ui:addCategory("Other"))
+    local set = more:addSettingsPreset()
+    return ui, page, farm, t1, t2, sl, more, set
+end
+local function rightClick(row) row:FindFirstChildOfClass("TextButton").InputBegan:Fire({ UserInputType = Enum.UserInputType.MouseButton2, KeyCode = Enum.KeyCode.Unknown, Position = mouse }); advance(0.1) end
+local nine, farmTab, farm, t1, t2, sl, more, set = build()
+press("Q"); check("a toggle can start with a key", t2.get() and calls.quests[1] == true and t2.getKey().Name == "Q" and find(nine, "TextButton", "Q") ~= nil)
+rightClick(t1.row); local asks = find(nine, "TextButton", "Press key...") ~= nil; press("H")
+check("right-click gives a toggle a key", asks and t1.getKey().Name == "H" and not t1.get() and find(nine, "TextButton", "H") ~= nil)
+press("H"); check("the key switches it", t1.get() and calls.mobs[1] == true)
+t1.setEnabled(false); press("H"); t1.setEnabled(true); check("not while the row is disabled", t1.get())
+rightClick(t1.row); rightClick(t1.row); check("a second right-click keeps the key", t1.getKey().Name == "H")
+rightClick(t2.row); press("Escape"); press("Q"); check("Escape clears it", t2.getKey() == nil and t2.get() and find(nine, "TextButton", "Q") == nil)
+rightClick(t2.row); press("H"); check("a taken key warns", #problems == 1 and string.find(table.remove(problems), "conflicts with 'Farm mobs'", 1, true) ~= nil)
+rightClick(t2.row); press("Escape")
+
+check("no Favorites tab before the first pin", find(nine, "TextLabel", "Favorites") == nil)
+sl.set(7)
+local slRow = nine.ScreenGui and find(nine, "TextLabel", "Speed").Parent.Parent
+slRow.MouseEnter:Fire(); click(nine, "Star"); slRow.MouseLeave:Fire()
+check("the star pins a row", find(nine, "TextLabel", "Favorites") ~= nil)
+check("pinning from code", nine:setRowPinned(t1, true) and not nine:setRowPinned({}, true))
+click(nine, "Favorites")
+local home = farm.frame
+check("Favorites shows the real rows", slRow.Parent ~= home and t1.row.Parent ~= home and t2.row.Parent == home and isShown(slRow) and isShown(t1.row) and find(nine, "TextLabel", "Farm  •  Auto") ~= nil)
+farm:setExpanded(false); check("a collapsed group doesn't matter there", isShown(t1.row)); farm:setExpanded(true)
+t1.setVisible(false); local gone = not isShown(t1.row); t1.setVisible(true); check("hiding a row does", gone and isShown(t1.row))
+click(nine, "Farm")
+check("leaving gives them back in order", slRow.Parent == home and t1.row.Parent == home and t1.row.LayoutOrder < t2.row.LayoutOrder and t2.row.LayoutOrder < slRow.LayoutOrder and isShown(slRow))
+click(nine, "Favorites"); press("Slash"); mouse = v2(0, 0); typeInto(focusedBox or chat, "speed", "Return"); advance(1)
+check("search jumps to a pinned row's own tab", slRow.Parent == home and isShown(slRow))
+click(nine, "Favorites"); nine:setRowPinned(t1, false); nine:setRowPinned(sl, false)
+check("unpinning the last one leaves a hint", slRow.Parent == home and find(nine, "TextLabel", "Nothing pinned. Point at a row and click the star next to its title.") ~= nil)
+click(nine, "Farm"); check("and the tab goes away", find(nine, "TextLabel", "Favorites") == nil)
+nine:setRowPinned(sl, true); nine:setRowPinned(t1, true)
+
+nine:notify("Hopped", "New server", "success"); nine:log("Quest claimed"); nine:log("Quest claimed"); nine:log("Died", "danger"); nine:notify("Secret", "x", "info", 1, { log = false })
+more:select(); set.logGroup:setExpanded(true); advance(0.2)
+check("the log lists toasts and events once", find(nine, "TextLabel", "Hopped: New server") ~= nil and find(nine, "TextLabel", "Quest claimed  (x2)") ~= nil and find(nine, "TextLabel", "Died") ~= nil and find(nine, "TextLabel", "Secret: x") == nil)
+click(nine, "Copy"); check("the log can be copied, newest first", string.find(copied, "Died\n", 1, true) ~= nil and string.find(copied, "Died", 1, true) < string.find(copied, "Hopped", 1, true))
+advance(2); check("the log is saved, and is not a profile", files["Nine/_log.txt"] ~= nil and not table.find(nine:listConfigs(), "_log"))
+for i = 1, 130 do nine:log("Line " .. i) end
+check("it keeps the last 100", find(nine, "TextLabel", "Line 31") ~= nil and find(nine, "TextLabel", "Line 30") == nil)
+nine:destroy()
+
+nine, farmTab, farm, t1, t2, sl, more, set = build()
+check("a restart remembers keys", t1.getKey().Name == "H" and t2.getKey() == nil)
+check("and pins, in order", find(nine, "TextLabel", "Favorites") ~= nil and nine.ScreenGui ~= nil)
+click(nine, "Favorites"); check("and shows them", find(nine, "TextLabel", "Speed") ~= nil and find(nine, "TextLabel", "Farm mobs") ~= nil)
+more:select(); set.logGroup:setExpanded(true); check("and the log", find(nine, "TextLabel", "Line 130") ~= nil)
+click(nine, "Clear"); check("the log clears", find(nine, "TextLabel", "Nothing has happened yet.") ~= nil)
+nine:destroy()
+local plain = CoolGUI.new({ guiName = "Plain", favorites = false, toggleKeys = false, saveLog = false })
+local pt = plain:addTab("T"):addGroup("G"):addToggle("P"); rightClick(pt.row); pt.row.MouseEnter:Fire(); plain:log("x"); advance(2)
+check("all three can be turned off", find(plain, "TextButton", "Press key...") == nil and find(plain, "TextButton", "Star") == nil and files["Plain/_log.txt"] == nil and not plain:setRowPinned(pt, true)); plain:destroy()
+
+-- 9. A script error is reported, not thrown; closing leaves nothing behind
 tab:select(); g:addButton("Broken", "Desc", "Break", function() error("on purpose") end); click(UI, "Break")
 check("a broken callback is caught", #problems == 1 and string.find(problems[1], "on purpose", 1, true) ~= nil and table.remove(problems) ~= nil)
 UI:onUnload(log("unload"))
