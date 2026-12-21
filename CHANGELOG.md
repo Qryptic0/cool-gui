@@ -2,6 +2,12 @@
 
 All notable changes to **Cool GUI** are documented here.
 
+## v3.6 (Header Search Bar & Universal Cross-Tab Search Results)
+- Moved the search bar into the empty top header bar (compact pill with vector magnifying-glass icon, `/` / `Ctrl+K` shortcut hint, and dynamic width) so dragging and double-clicking to maximize continue working effortlessly across the title, middle gap, and margins — plus **+42px more room** inside `ContentArea`.
+- Added universal cross-tab search results overlay (`SearchResults`): multi-word AND matching & ranking across every tab and group, clickable `Tab • Group` result rows that clear search, switch tabs, auto-expand collapsed groups, scroll right to the control, and flash a brief accent highlight pulse.
+- Exposed `UI:registerSearchItem(spec)` and `tab:registerSearchItem(spec)` so bridged hubs (like SPTS Utility) share the exact same native header search & jump list.
+- Updated `example.lua` badge from `v3.1` → `v3.6` and `docs/AI_CHEATSHEET.md` tag references to `v3.6`.
+
 ## v3.5 (Full Code & Live Roblox Audit Fixes)
 - Fixed `UI:saveConfig()` silently overwriting the user's clipboard on every save / auto-save (split `encodeConfig()` from `UI:exportConfig()`).
 - Fixed `UI:setAutoLoad(true, missingProfile)` leaving `autoLoad = true` in `_meta.json` even when validation returned `false`.

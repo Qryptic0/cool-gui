@@ -1,4 +1,4 @@
--- Cool GUI Library (v3.5)
+-- Cool GUI Library (v3.6)
 -- Minimal, polished Dark Glass UI library for Roblox scripts.
 -- API & guide: https://github.com/Qryptic0/cool-gui
 --
@@ -140,7 +140,7 @@ function CoolGUI.new(opts)
         ConfigFolder   = opts.configFolder or opts.guiName or "CoolGUI",
         Title          = opts.title or "Cool GUI",
         Subtitle       = opts.subtitle or "Template",
-        Version        = opts.version or "v3.5",
+        Version        = opts.version or "v3.6",
         ConfigVersion  = opts.configVersion or 1,
         PerPlace       = (opts.perPlace == true),
         AutoSave       = (opts.autoSave == true),
@@ -964,11 +964,11 @@ function CoolGUI.new(opts)
     make("TextLabel", { Size = UDim2.fromOffset(28, 32), Position = UDim2.new(0, 14, 0.5, -16), BackgroundTransparency = 1, Text = cfg.Glyph, TextColor3 = THEME.TextSecondary, Font = Enum.Font.Merriweather, TextSize = 20 }, Header)
     local TitleRow = make("Frame", { Size = UDim2.new(1, -170, 0, 18), Position = UDim2.fromOffset(48, 10), BackgroundTransparency = 1 }, Header)
     make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, TitleRow)
-    make("TextLabel", { AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.new(0, 0, 1, 0), BackgroundTransparency = 1, Text = cfg.Title, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = THEME.TextPrimary, Font = Enum.Font.BuilderSansBold, TextSize = 14, LayoutOrder = 1 }, TitleRow)
+    local TitleLbl = make("TextLabel", { AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.new(0, 0, 1, 0), BackgroundTransparency = 1, Text = cfg.Title, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, TextColor3 = THEME.TextPrimary, Font = Enum.Font.BuilderSansBold, TextSize = 14, LayoutOrder = 1 }, TitleRow)
     local VersionBadge = make("TextLabel", { AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 20), BackgroundColor3 = THEME.GroupBg, BackgroundTransparency = 0.15, Text = cfg.Version, TextColor3 = THEME.TextPrimary, Font = Enum.Font.BuilderSansMedium, TextSize = 11, LayoutOrder = 2 }, TitleRow)
     addCorner(VersionBadge, 6); addStroke(VersionBadge, THEME.BorderSoft, 1); addPad(VersionBadge, 0, 8, 0, 8)
     bindSurface(VersionBadge, "BackgroundColor3", "GroupBg")
-    local SubLbl = make("TextLabel", { Size = UDim2.new(1, -170, 0, 14), Position = UDim2.fromOffset(48, 29), BackgroundTransparency = 1, Text = formatSubtitle(), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = THEME.TextMuted, Font = Enum.Font.BuilderSans, TextSize = 11 }, Header)
+    local SubLbl = make("TextLabel", { Size = UDim2.new(1, -170, 0, 14), Position = UDim2.fromOffset(48, 29), BackgroundTransparency = 1, Text = formatSubtitle(), TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd, TextColor3 = THEME.TextMuted, Font = Enum.Font.BuilderSans, TextSize = 11 }, Header)
 
     local closeArmed = false
     local function refreshSubtitle()
@@ -1151,47 +1151,292 @@ function CoolGUI.new(opts)
     addCorner(ContentArea, RADIUS.lg); addStroke(ContentArea, THEME.BorderSoft, 1)
     bindSurface(ContentArea, "BackgroundColor3", "PanelBg")
 
-    -- Optional compact search strip
-    local searchTopPad, searchQuery, SearchBox = 0, "", nil
-    local tabs, activeTab = {}, nil
+    -- Universal header search bar & cross-tab jump results overlay
+    local searchTopPad, searchQuery, SearchBox, SearchBar = 0, "", nil, nil
+    local SearchResultsPage, resultsSummaryLbl, resultsCard, resultsEmpty = nil, nil, nil, nil
+    local tabs, activeTab, allSearchItems = {}, nil, {}
+    local selectTab -- forward-declared for search result jumps
+
+    local function updateHeaderLayout()
+        if not SearchBar then return end
+        local hw = Header.AbsoluteSize.X / math.max(0.1, uiScale)
+        if hw <= 0 then return end
+        local sw = math.clamp(math.floor(hw * 0.32), 150, 300)
+        local leftAvail = math.max(96, math.floor(hw - 124 - sw - 64))
+        TitleRow.Size = UDim2.fromOffset(leftAvail, 18)
+        SubLbl.Size = UDim2.fromOffset(leftAvail, 14)
+        local titleMax = math.max(50, leftAvail - VersionBadge.AbsoluteSize.X / math.max(0.1, uiScale) - 10)
+        TitleLbl.Size = UDim2.new(0, 0, 1, 0)
+        local tc = TitleLbl:FindFirstChildOfClass("UISizeConstraint")
+        if tc then tc.MaxSize = Vector2.new(titleMax, 18) end
+    end
+
+    local function highlightRow(obj, page)
+        if not obj or not obj.Parent or not ContentArea.Parent then return end
+        local sc = math.max(0.1, uiScale)
+        local rel = (obj.AbsolutePosition - ContentArea.AbsolutePosition) / sc
+        local sz = obj.AbsoluteSize / sc
+        local flash = make("Frame", {
+            Size = UDim2.fromOffset(math.max(10, math.floor(sz.X - 8)), math.max(10, math.floor(sz.Y - 2))),
+            Position = UDim2.fromOffset(math.floor(rel.X + 4), math.floor(rel.Y + 1)),
+            BackgroundColor3 = THEME.Accent, BackgroundTransparency = 0.80,
+            BorderSizePixel = 0, ZIndex = 18, Active = false,
+        }, ContentArea)
+        addCorner(flash, RADIUS.md)
+        local fst = addStroke(flash, THEME.AccentBorder, 1, 0.25)
+        task.delay(0.35, function()
+            if flash.Parent then
+                tween(flash, { BackgroundTransparency = 1 }, 0.6)
+                tween(fst, { Transparency = 1 }, 0.6)
+                task.delay(0.65, function() if flash.Parent then flash:Destroy() end end)
+            end
+        end)
+    end
+
+    local function jumpToSearchItem(item)
+        if not item then return end
+        closeDropdown(); closeColorPicker(); hideTooltip()
+        if SearchBox then SearchBox.Text = ""; SearchBox:ReleaseFocus() end
+        if item.tab then selectTab(item.tab) end
+        if item.expand then pcall(item.expand) end
+        if item.obj and item.page then
+            task.spawn(function()
+                RunService.RenderStepped:Wait()
+                RunService.RenderStepped:Wait()
+                if isTornDown or not item.obj.Parent or not item.page.Parent then return end
+                local page = item.page
+                local sc = math.max(0.1, uiScale)
+                local relY = (item.obj.AbsolutePosition.Y - page.AbsolutePosition.Y) / sc
+                local viewH = page.AbsoluteSize.Y / sc
+                local rowH = item.obj.AbsoluteSize.Y / sc
+                local canvasH = page.AbsoluteCanvasSize.Y / sc
+                local targetY = math.floor(math.clamp(page.CanvasPosition.Y + relY - math.max(12, (viewH - rowH) / 2), 0, math.max(0, canvasH - viewH)) + 0.5)
+                page.CanvasPosition = Vector2.new(0, targetY)
+                RunService.RenderStepped:Wait()
+                if isTornDown or not item.obj.Parent then return end
+                highlightRow(item.obj, page)
+            end)
+        end
+    end
+
+    local function clearSearchResults()
+        if not resultsCard then return end
+        for _, ch in ipairs(resultsCard:GetChildren()) do
+            if ch:IsA("TextButton") or ch:IsA("Frame") then ch:Destroy() end
+        end
+    end
 
     local function applySearchFilter()
-        local q = string.lower(trimStr(searchQuery))
+        local raw = trimStr(searchQuery)
+        local q = string.lower(raw)
+        if not SearchResultsPage then return end
+        if q == "" then
+            SearchResultsPage.Visible = false
+            for _, t in ipairs(tabs) do
+                t.page.Visible = (t == activeTab)
+                t.label.TextColor3 = (t == activeTab) and THEME.TextPrimary or THEME.TextSecondary
+            end
+            return
+        end
+
+        closeDropdown(); closeColorPicker(); hideTooltip()
+        local terms = {}
+        for tok in string.gmatch(q, "%S+") do table.insert(terms, tok) end
+
+        local matches, tabHits = {}, {}
+        for _, item in ipairs(allSearchItems) do
+            local ok = true
+            for _, tok in ipairs(terms) do
+                if not item.searchText:find(tok, 1, true) then ok = false; break end
+            end
+            if ok then
+                local score = 3
+                if item.titleKey == q then score = 0
+                elseif item.titleKey:sub(1, #q) == q then score = 1
+                elseif item.titleKey:find(q, 1, true) then score = 2 end
+                table.insert(matches, { item = item, score = score })
+                if item.tab then tabHits[item.tab] = true end
+            end
+        end
+        table.sort(matches, function(a, b)
+            if a.score ~= b.score then return a.score < b.score end
+            if a.item.tabName ~= b.item.tabName then return a.item.tabName < b.item.tabName end
+            return a.item.titleKey < b.item.titleKey
+        end)
+
         for _, t in ipairs(tabs) do
-            local matched = false
-            for _, g in ipairs(t.groups) do
-                if g.applyFilter(q) then matched = true end
-            end
-            if t.emptyLbl then t.emptyLbl.Visible = (q ~= "" and not matched) end
+            t.page.Visible = false
             if t ~= activeTab then
-                t.label.TextColor3 = (q == "" or matched) and THEME.TextSecondary or THEME.TextMuted
+                t.label.TextColor3 = tabHits[t] and THEME.TextSecondary or THEME.TextMuted
             end
+        end
+
+        clearSearchResults()
+        local tabCount = 0
+        for _ in pairs(tabHits) do tabCount += 1 end
+        local total = #matches
+        SearchResultsPage.CanvasPosition = Vector2.zero
+        SearchResultsPage.Visible = true
+        if total == 0 then
+            resultsSummaryLbl.Visible = false
+            resultsCard.Visible = false
+            resultsEmpty.Visible = true
+            return
+        end
+
+        resultsEmpty.Visible = false
+        resultsSummaryLbl.Visible = true
+        resultsCard.Visible = true
+        resultsSummaryLbl.Text = string.format("%d %s across %d %s", total, total == 1 and "match" or "matches", tabCount, tabCount == 1 and "tab" or "tabs")
+
+        local cap = math.min(total, 40)
+        for i = 1, cap do
+            local it = matches[i].item
+            if i > 1 then
+                local divWrap = make("Frame", { Size = UDim2.new(1, 0, 0, 1), BackgroundTransparency = 1, LayoutOrder = i * 2 - 1, ZIndex = 13 }, resultsCard)
+                local div = make("Frame", { Size = UDim2.new(1, -24, 0, 1), Position = UDim2.fromOffset(12, 0), BackgroundColor3 = THEME.Divider, BackgroundTransparency = THEME.DividerAlpha, BorderSizePixel = 0, ZIndex = 13 }, divWrap)
+                bindSurface(div, "BackgroundColor3", "Divider", "DividerAlpha")
+            end
+            local hasDesc = (it.desc and it.desc ~= "")
+            local rowBtn = make("TextButton", {
+                Size = UDim2.new(1, 0, 0, hasDesc and 50 or 38), BackgroundColor3 = THEME.RowHover, BackgroundTransparency = 1,
+                Text = "", AutoButtonColor = false, LayoutOrder = i * 2, ZIndex = 13,
+            }, resultsCard)
+            addCorner(rowBtn, RADIUS.md)
+            rowBtn.MouseEnter:Connect(function() tween(rowBtn, { BackgroundTransparency = 0.45 }, 0.08) end)
+            rowBtn.MouseLeave:Connect(function() tween(rowBtn, { BackgroundTransparency = 1 }, 0.1) end)
+            rowBtn.Activated:Connect(function() jumpToSearchItem(it) end)
+
+            local locText = (it.groupName and it.groupName ~= "") and (it.tabName .. "  •  " .. it.groupName) or it.tabName
+            local locBadge = make("TextLabel", {
+                AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 22),
+                AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -12, 0.5, 0),
+                BackgroundColor3 = THEME.PillBg, BackgroundTransparency = 0.2,
+                Text = locText, TextColor3 = THEME.TextMuted, TextTruncate = Enum.TextTruncate.AtEnd,
+                Font = Enum.Font.BuilderSansMedium, TextSize = FONT.caption, ZIndex = 14,
+            }, rowBtn)
+            addCorner(locBadge, RADIUS.pill); addStroke(locBadge, THEME.BorderSoft, 1); addPad(locBadge, 0, 9, 0, 9)
+            make("UISizeConstraint", { MaxSize = Vector2.new(180, 22) }, locBadge)
+
+            local leftCol = make("Frame", { Size = UDim2.new(1, -208, 1, 0), Position = UDim2.fromOffset(14, 0), BackgroundTransparency = 1, ZIndex = 14 }, rowBtn)
+            local function syncLeftW()
+                if locBadge.Parent and leftCol.Parent then
+                    local bw = locBadge.AbsoluteSize.X / math.max(0.1, uiScale)
+                    if bw > 0 then leftCol.Size = UDim2.new(1, -(math.ceil(bw) + 32), 1, 0) end
+                end
+            end
+            locBadge:GetPropertyChangedSignal("AbsoluteSize"):Connect(syncLeftW)
+            task.defer(syncLeftW)
+            make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 1) }, leftCol)
+            make("TextLabel", {
+                Size = UDim2.new(1, 0, 0, 17), BackgroundTransparency = 1,
+                Text = it.title, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
+                TextColor3 = THEME.TextPrimary, Font = Enum.Font.BuilderSansBold, TextSize = FONT.sub, LayoutOrder = 1, ZIndex = 14,
+            }, leftCol)
+            if hasDesc then
+                make("TextLabel", {
+                    Size = UDim2.new(1, 0, 0, 14), BackgroundTransparency = 1,
+                    Text = it.desc, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
+                    TextColor3 = THEME.TextSecondary, Font = Enum.Font.BuilderSans, TextSize = FONT.caption, LayoutOrder = 2, ZIndex = 14,
+                }, leftCol)
+            end
+        end
+        if total > cap then
+            resultsSummaryLbl.Text = resultsSummaryLbl.Text .. string.format(" (showing top %d)", cap)
         end
     end
 
     if cfg.Search then
-        searchTopPad = 42
-        local SearchBar = make("Frame", { Size = UDim2.new(1, -24, 0, 28), Position = UDim2.fromOffset(12, 10), BackgroundColor3 = THEME.InputBg, BorderSizePixel = 0 }, ContentArea)
-        addCorner(SearchBar, 7)
+        make("UISizeConstraint", { MaxSize = Vector2.new(240, 18) }, TitleLbl)
+        SearchBar = make("Frame", {
+            Name = "HeaderSearch", AnchorPoint = Vector2.new(1, 0.5),
+            Position = UDim2.new(1, -124, 0.5, 0), Size = UDim2.new(0.32, 0, 0, 28),
+            BackgroundColor3 = THEME.InputBg, BackgroundTransparency = 0.08, BorderSizePixel = 0, ZIndex = 4,
+        }, Header)
+        make("UISizeConstraint", { MinSize = Vector2.new(150, 28), MaxSize = Vector2.new(300, 28) }, SearchBar)
+        addCorner(SearchBar, 8)
         local sStroke = addStroke(SearchBar, THEME.BorderSoft, 1)
         bindSurface(SearchBar, "BackgroundColor3", "InputBg")
+
+        -- Crisp vector magnifying-glass icon (works identically across all fonts/platforms)
+        local icon = make("Frame", { Size = UDim2.fromOffset(14, 14), Position = UDim2.new(0, 9, 0.5, -7), BackgroundTransparency = 1, ZIndex = 5 }, SearchBar)
+        local lens = make("Frame", { Size = UDim2.fromOffset(9, 9), Position = UDim2.fromOffset(1, 1), BackgroundTransparency = 1, ZIndex = 5 }, icon)
+        addCorner(lens, RADIUS.pill)
+        local lensSt = addStroke(lens, THEME.TextMuted, 1.4, 0)
+        local handle = make("Frame", { Size = UDim2.fromOffset(5, 1.5), Position = UDim2.fromOffset(8, 10), Rotation = 45, BackgroundColor3 = THEME.TextMuted, BorderSizePixel = 0, ZIndex = 5 }, icon)
+
         SearchBox = make("TextBox", {
-            Size = UDim2.new(1, -34, 1, 0), Position = UDim2.fromOffset(10, 0), BackgroundTransparency = 1,
-            Text = "", PlaceholderText = "Search controls...", TextXAlignment = Enum.TextXAlignment.Left,
+            Size = UDim2.new(1, -54, 1, 0), Position = UDim2.fromOffset(28, 0), BackgroundTransparency = 1,
+            Text = "", PlaceholderText = "Search all...", TextXAlignment = Enum.TextXAlignment.Left,
             TextColor3 = THEME.TextPrimary, PlaceholderColor3 = THEME.TextMuted,
-            Font = Enum.Font.BuilderSansMedium, TextSize = 12, ClearTextOnFocus = false,
+            Font = Enum.Font.BuilderSansMedium, TextSize = 12, ClearTextOnFocus = false, ZIndex = 5,
         }, SearchBar)
-        local ClearSearch = make("TextButton", { Size = UDim2.fromOffset(22, 22), Position = UDim2.new(1, -25, 0.5, -11), BackgroundTransparency = 1, Text = "X", TextColor3 = THEME.TextMuted, Font = Enum.Font.BuilderSansMedium, TextSize = 11, Visible = false, AutoButtonColor = false }, SearchBar)
-        SearchBox.Focused:Connect(function() tween(sStroke, { Color = THEME.Accent, Transparency = 0 }, 0.12) end)
-        SearchBox.FocusLost:Connect(function() tween(sStroke, { Color = THEME.BorderSoft, Transparency = THEME.BorderSoftAlpha }, 0.12) end)
+        local HintBadge = make("TextLabel", {
+            Size = UDim2.fromOffset(18, 18), Position = UDim2.new(1, -24, 0.5, -9),
+            BackgroundColor3 = THEME.PillBg, BackgroundTransparency = 0.25,
+            Text = "/", TextColor3 = THEME.TextMuted, Font = Enum.Font.BuilderSansMedium, TextSize = 11, ZIndex = 5,
+        }, SearchBar)
+        addCorner(HintBadge, 5); addStroke(HintBadge, THEME.BorderSoft, 1)
+        bindSurface(HintBadge, "BackgroundColor3", "PillBg")
+        local ClearSearch = make("TextButton", { Size = UDim2.fromOffset(22, 22), Position = UDim2.new(1, -25, 0.5, -11), BackgroundTransparency = 1, Text = "X", TextColor3 = THEME.TextMuted, Font = Enum.Font.BuilderSansMedium, TextSize = 11, Visible = false, AutoButtonColor = false, ZIndex = 5 }, SearchBar)
+
+        SearchBox.Focused:Connect(function()
+            tween(sStroke, { Color = THEME.Accent, Transparency = 0 }, 0.12)
+            tween(lensSt, { Color = THEME.Accent }, 0.12)
+            tween(handle, { BackgroundColor3 = THEME.Accent }, 0.12)
+            HintBadge.Visible = false
+        end)
+        SearchBox.FocusLost:Connect(function()
+            tween(sStroke, { Color = THEME.BorderSoft, Transparency = THEME.BorderSoftAlpha }, 0.12)
+            tween(lensSt, { Color = THEME.TextMuted }, 0.12)
+            tween(handle, { BackgroundColor3 = THEME.TextMuted }, 0.12)
+            HintBadge.Visible = (searchQuery == "")
+        end)
         SearchBox:GetPropertyChangedSignal("Text"):Connect(function()
             searchQuery = SearchBox.Text or ""
             ClearSearch.Visible = (searchQuery ~= "")
+            HintBadge.Visible = (searchQuery == "" and not SearchBox:IsFocused())
             applySearchFilter()
         end)
         ClearSearch.MouseEnter:Connect(function() tween(ClearSearch, { TextColor3 = THEME.TextPrimary }, 0.1) end)
         ClearSearch.MouseLeave:Connect(function() tween(ClearSearch, { TextColor3 = THEME.TextMuted }, 0.1) end)
-        ClearSearch.Activated:Connect(function() SearchBox.Text = "" end)
+        ClearSearch.Activated:Connect(function() SearchBox.Text = ""; SearchBox:ReleaseFocus() end)
+
+        -- Universal results overlay page inside ContentArea
+        SearchResultsPage = make("ScrollingFrame", {
+            Name = "SearchResults", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1,
+            BorderSizePixel = 0, AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(),
+            ScrollBarThickness = 4, ScrollBarImageColor3 = THEME.ScrollBar, ScrollBarImageTransparency = 0.45,
+            Visible = false, ZIndex = 12,
+        }, ContentArea)
+        bindSurface(SearchResultsPage, "ScrollBarImageColor3", "ScrollBar", nil, 0)
+        addPad(SearchResultsPage, 10, 12, 12, 12)
+        make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }, SearchResultsPage)
+
+        resultsSummaryLbl = make("TextLabel", {
+            Size = UDim2.new(1, -4, 0, 18), BackgroundTransparency = 1, Text = "",
+            TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = THEME.TextMuted,
+            Font = Enum.Font.BuilderSansBold, TextSize = FONT.caption, LayoutOrder = 1, Visible = false, ZIndex = 13,
+        }, SearchResultsPage)
+        resultsCard = make("Frame", {
+            Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y,
+            BackgroundColor3 = THEME.GroupBg, BorderSizePixel = 0, LayoutOrder = 2, Visible = false, ZIndex = 13,
+        }, SearchResultsPage)
+        addCorner(resultsCard, 11); addStroke(resultsCard, THEME.BorderSoft, 1)
+        make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder }, resultsCard)
+        bindSurface(resultsCard, "BackgroundColor3", "GroupBg")
+
+        resultsEmpty = make("Frame", { Size = UDim2.new(1, 0, 0, 84), BackgroundTransparency = 1, Visible = false, LayoutOrder = 3, ZIndex = 13 }, SearchResultsPage)
+        make("UIListLayout", { Padding = UDim.new(0, 8), HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }, resultsEmpty)
+        make("TextLabel", { Size = UDim2.new(1, 0, 0, 18), BackgroundTransparency = 1, Text = "No matching controls across any tab.", TextColor3 = THEME.TextMuted, Font = Enum.Font.BuilderSansMedium, TextSize = FONT.body, LayoutOrder = 1, ZIndex = 13 }, resultsEmpty)
+        local clrEmpty = makePillButton(resultsEmpty, UDim2.fromOffset(96, 26), UDim2.new(), "Clear search", "default", function()
+            if SearchBox then SearchBox.Text = ""; SearchBox:ReleaseFocus() end
+        end)
+        clrEmpty.LayoutOrder, clrEmpty.ZIndex = 2, 13
+
+        track(Header:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateHeaderLayout))
+        track(VersionBadge:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateHeaderLayout))
+        task.defer(updateHeaderLayout)
     end
 
     -- Shared button builders
@@ -1413,7 +1658,7 @@ function CoolGUI.new(opts)
             if ConfirmCard.Visible then closeConfirm(); return end
             if ColorPanel.Visible then closeColorPicker(); return end
             if DropdownPanel.Visible then closeDropdown(); return end
-            if SearchBox and SearchBox:IsFocused() then SearchBox.Text = ""; return end
+            if SearchBox and (SearchBox:IsFocused() or searchQuery ~= "") then SearchBox.Text = ""; SearchBox:ReleaseFocus(); return end
         end
         if DropdownPanel.Visible and activeDropdownNav then
             if inp.KeyCode == Enum.KeyCode.Down then activeDropdownNav.next(); return end
@@ -1421,6 +1666,13 @@ function CoolGUI.new(opts)
             if inp.KeyCode == Enum.KeyCode.Return then activeDropdownNav.accept(); return end
         end
         if gp then return end
+        if SearchBox and Root.Visible and not PromptCard.Visible and not ConfirmCard.Visible then
+            local isCtrl = UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) or UserInputService:IsKeyDown(Enum.KeyCode.RightControl)
+            if inp.KeyCode == Enum.KeyCode.Slash or (inp.KeyCode == Enum.KeyCode.K and isCtrl) then
+                task.defer(function() if SearchBox and SearchBox.Parent then SearchBox:CaptureFocus() end end)
+                return
+            end
+        end
         if cfg.ToggleKey and inp.KeyCode == cfg.ToggleKey then
             setVisible(not Root.Visible)
             return
@@ -1456,6 +1708,22 @@ function CoolGUI.new(opts)
         openDropdown(anchorBtn, options, isSelectedFn, onSelect, minWidth, multiMode)
     end
     function UI:closeDropdown() closeDropdown() end
+    function UI:registerSearchItem(spec)
+        if type(spec) ~= "table" then return end
+        local t = tostring(spec.title or "")
+        local d = tostring(spec.desc or "")
+        local gName = tostring(spec.group or "")
+        local tabObj = spec.tab
+        local tabName = tostring(spec.tabName or (tabObj and tabObj.name) or "")
+        table.insert(allSearchItems, {
+            tab = tabObj, tabName = tabName, groupName = gName,
+            title = t, desc = d,
+            titleKey = string.lower(t),
+            searchText = string.lower(table.concat({ tabName, gName, t, d }, " ")),
+            obj = spec.obj, page = spec.page or (tabObj and tabObj.page) or nil,
+            expand = spec.expand,
+        })
+    end
     function UI:bindSurface(obj, prop, token, alphaToken, dur) bindSurface(obj, prop, token, alphaToken, dur) end
     function UI:onThemeChange(fn) onThemeChange(fn) end
     function UI:tween(obj, props, dur) tween(obj, props, dur) end
@@ -1811,8 +2079,10 @@ function CoolGUI.new(opts)
     end
 
     -- Navigation builders
-    local function selectTab(tabObj)
+    selectTab = function(tabObj)
         closeDropdown(); closeColorPicker(); activeTab = tabObj
+        if SearchBox and searchQuery ~= "" then SearchBox.Text = ""; SearchBox:ReleaseFocus() end
+        if SearchResultsPage then SearchResultsPage.Visible = false end
         for _, t in ipairs(tabs) do
             local isSel = (t == tabObj)
             if isSel and not t.page.Visible then
@@ -1825,7 +2095,6 @@ function CoolGUI.new(opts)
             tween(t.btn, { BackgroundColor3 = isSel and THEME.PillBg or THEME.ShellBg, BackgroundTransparency = isSel and 0.12 or 1 }, 0.14)
             tween(t.label, { TextColor3 = isSel and THEME.TextPrimary or THEME.TextSecondary }, 0.14)
         end
-        if searchQuery ~= "" then applySearchFilter() end
     end
     onThemeChange(function()
         for _, t in ipairs(tabs) do
@@ -1866,19 +2135,11 @@ function CoolGUI.new(opts)
             CanvasSize = UDim2.new(), ScrollBarThickness = 4, ScrollBarImageColor3 = THEME.ScrollBar, ScrollBarImageTransparency = 0.45, Visible = false,
         }, ContentArea)
         bindSurface(page, "ScrollBarImageColor3", "ScrollBar", nil, 0)
-        addPad(page, cfg.Search and 4 or 10, 12, 12, 12)
+        addPad(page, 10, 12, 12, 12)
         make("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }, page)
         page:GetPropertyChangedSignal("CanvasPosition"):Connect(function() closeDropdown(); closeColorPicker() end)
 
-        local emptyWrap = make("Frame", { Size = UDim2.new(1, 0, 0, 68), BackgroundTransparency = 1, Visible = false, LayoutOrder = 9999 }, page)
-        make("UIListLayout", { Padding = UDim.new(0, 6), HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }, emptyWrap)
-        make("TextLabel", { Size = UDim2.new(1, 0, 0, 18), BackgroundTransparency = 1, Text = "No matching controls on this tab.", TextColor3 = THEME.TextMuted, Font = Enum.Font.BuilderSansMedium, TextSize = FONT.body, LayoutOrder = 1 }, emptyWrap)
-        local clearLink = makePillButton(emptyWrap, UDim2.fromOffset(96, 26), UDim2.new(), "Clear search", "default", function()
-            if SearchBox then SearchBox.Text = "" end
-        end)
-        clearLink.LayoutOrder = 2
-
-        local tabObj = { btn = btn, label = lbl, page = page, groups = {}, emptyLbl = emptyWrap }
+        local tabObj = { name = name, btn = btn, label = lbl, page = page, groups = {} }
         table.insert(tabs, tabObj)
 
         btn.Activated:Connect(function() selectTab(tabObj) end)
@@ -1889,6 +2150,14 @@ function CoolGUI.new(opts)
         local groupOrder = 0
         local pageApi = { frame = page }
         function pageApi:select() selectTab(tabObj) end
+        function pageApi:registerSearchItem(spec)
+            if type(spec) ~= "table" then return end
+            UI:registerSearchItem({
+                tab = tabObj, tabName = name, group = spec.group,
+                title = spec.title, desc = spec.desc,
+                obj = spec.obj, page = page, expand = spec.expand,
+            })
+        end
         function pageApi:setBadge(text, style)
             local txt = tostring(text or "")
             if txt == "" then
@@ -1924,21 +2193,16 @@ function CoolGUI.new(opts)
                     if e.div then e.div.Visible = expanded end
                 end
             end
-
-            local function applyFilter(q)
-                if q == "" then group.Visible = true; syncExpanded(); return true end
-                local hMatch = (headerKey ~= "" and headerKey:find(q, 1, true) ~= nil)
-                local first, any = true, false
-                for _, e in ipairs(rowEntries) do
-                    local m = hMatch or (e.searchText:find(q, 1, true) ~= nil)
-                    e.obj.Visible = m
-                    if e.div then e.div.Visible = m and (not first) end
-                    if m then any, first = true, false end
-                end
-                group.Visible = any
-                return any
+            local function expandGroup()
+                if not expanded then expanded = true; syncExpanded() end
             end
-            table.insert(tabObj.groups, { applyFilter = applyFilter })
+            local function registerGroupSearch(title, desc, obj)
+                if not obj or not title or tostring(title) == "" then return end
+                UI:registerSearchItem({
+                    tab = tabObj, tabName = name, group = headerTitle or "",
+                    title = title, desc = desc or "", obj = obj, page = page, expand = expandGroup,
+                })
+            end
 
             if headerTitle and headerTitle ~= "" then
                 headerBtn = make("TextButton", { Size = UDim2.new(1, 0, 0, 34), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, LayoutOrder = 0 }, group)
@@ -1966,7 +2230,8 @@ function CoolGUI.new(opts)
                 local h = height or (desc and (isTouchOnly and 58 or 54) or (isTouchOnly and 48 or 42))
                 local order, divWrap = nextRowSlot()
                 local row = make("Frame", { Size = UDim2.new(1, 0, 0, h), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = order, Visible = expanded }, group)
-                table.insert(rowEntries, { obj = row, div = divWrap, searchText = string.lower(tostring(title or "") .. " " .. tostring(desc or "")) })
+                table.insert(rowEntries, { obj = row, div = divWrap })
+                registerGroupSearch(title, desc, row)
                 local textCol = make("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -(rightPad + 22), 0, h), AutomaticSize = Enum.AutomaticSize.Y, ZIndex = 2 }, row)
                 addPad(textCol, 9, 0, 10, 0)
                 make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 2) }, textCol)
@@ -2398,7 +2663,8 @@ function CoolGUI.new(opts)
                 addPad(box, 8, 11, 8, 11)
                 local lbl = make("TextLabel", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Text = text or "", TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true, TextColor3 = tc, Font = Enum.Font.BuilderSansMedium, TextSize = FONT.body }, box)
                 onThemeChange(function() local nbg, nsc, ntc = pal(); tween(box, { BackgroundColor3 = nbg }, 0.2); tween(st, { Color = nsc }, 0.2); lbl.TextColor3 = ntc end)
-                table.insert(rowEntries, { obj = wrap, div = divWrap, searchText = string.lower(tostring(text or "")) })
+                table.insert(rowEntries, { obj = wrap, div = divWrap })
+                registerGroupSearch(text, "", wrap)
                 return lbl
             end
 
@@ -2459,7 +2725,8 @@ function CoolGUI.new(opts)
                     if id then labels[id] = vLbl end
                     table.insert(searchParts, tostring(spec.label or id or ""))
                 end
-                table.insert(rowEntries, { obj = wrap, div = divWrap, searchText = string.lower(table.concat(searchParts, " ")) })
+                table.insert(rowEntries, { obj = wrap, div = divWrap })
+                registerGroupSearch(table.concat(searchParts, " / "), headerTitle or "Stats", wrap)
                 return {
                     frame = wrap,
                     set = function(id, val, color) local l = labels[id]; if l then l.Text = tostring(val); if color then l.TextColor3 = color end end end,
@@ -2472,7 +2739,8 @@ function CoolGUI.new(opts)
                 local wrap = make("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, LayoutOrder = order, Visible = expanded }, group)
                 addPad(wrap, 9, 14, 10, 14)
                 local lbl = make("TextLabel", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Text = text or "", TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true, TextColor3 = color or THEME.TextSecondary, Font = Enum.Font.BuilderSansMedium, TextSize = 12 }, wrap)
-                table.insert(rowEntries, { obj = wrap, div = divWrap, searchText = string.lower(tostring(text or "")) })
+                table.insert(rowEntries, { obj = wrap, div = divWrap })
+                registerGroupSearch(text, "", wrap)
                 return lbl
             end
 

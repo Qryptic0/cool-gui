@@ -1,8 +1,8 @@
-# Cool GUI v3.1 — AI Cheatsheet (Read This Only)
+# Cool GUI v3.6 — AI Cheatsheet (Read This Only)
 
 Load:
 ```lua
-local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/refs/tags/v3.1/library.lua"))()
+local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/refs/tags/v3.6/library.lua"))()
 local UI = CoolGUI.new({ title="Name", subtitle="Hub", version="v1.0", glyph="N", theme="obsidian", configFolder="GameName", perPlace=false, autoSave=false, toggleKey=Enum.KeyCode.RightShift })
 ```
 Themes: `obsidian | void | carbon | midnight | slate`
@@ -40,7 +40,7 @@ UI helpers:
 - Window: `UI:setVisible(b)`, `UI:toggle()`, `UI:setTheme(name)`, `UI:setScale(n)`, `UI:resetWindow()`, `UI:createMiniHud({ { id, label, value, color? } }, opts)`, `UI:destroy()`
 - Config: `UI:getFlag(f)`, `UI:getFlags()`, `UI:setFlag(f,v)`, `UI:registerFlag(f,get,set,def)`, `UI:saveConfig(n)`, `UI:loadConfig(n)`, `UI:exportConfig()`, `UI:importConfig(json)`, `UI:applyAutoLoad()` *(call last!)*
 
-Optional add-ons (separate `loadstring` URLs under `.../refs/tags/v3.1/addons/`):
+Optional add-ons (separate `loadstring` URLs under `.../refs/tags/v3.6/addons/`):
 - `webhook.lua`: `Webhook.new(url, { minInterval=5 }):send(title, desc, fields, { kind, waitForId })` / `:edit(msgId, ...)`
 - `serverhop.lua`: `ServerHop.hop({ maxPlayers=4, sort="smallest", autoExecUrl=url })` / `ServerHop.rejoin({ autoExecUrl=url })`
 - `anti_afk.lua`: `AntiAFK.enable(UI)`
