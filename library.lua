@@ -28,56 +28,88 @@ local UserInputService = game:GetService("UserInputService")
 local LocalPlayer = Players.LocalPlayer
 
 -- === 1. THEME PRESETS & HELPERS ===
+-- Full-GUI dark / black shade themes (every surface shifts live via UI:setTheme).
 local THEMES = {
     obsidian = {
-        Accent       = Color3.fromRGB(58, 130, 246),
-        AccentBorder = Color3.fromRGB(110, 162, 255),
-        ToggleOn     = Color3.fromRGB(48, 205, 102),
+        ShellBg    = Color3.fromRGB(14, 15, 17),
+        ShellAlpha = 0.14,
+        PanelBg    = Color3.fromRGB(19, 20, 23),
+        GroupBg    = Color3.fromRGB(27, 28, 32),
+        RowHover   = Color3.fromRGB(34, 36, 41),
+        PillBg     = Color3.fromRGB(38, 40, 46),
+        InputBg    = Color3.fromRGB(17, 18, 21),
+        ScrollBar  = Color3.fromRGB(64, 67, 76),
+        ToggleOff  = Color3.fromRGB(68, 70, 76),
     },
-    emerald = {
-        Accent       = Color3.fromRGB(44, 190, 118),
-        AccentBorder = Color3.fromRGB(108, 228, 168),
-        ToggleOn     = Color3.fromRGB(48, 205, 102),
+    void = {
+        ShellBg    = Color3.fromRGB(3, 3, 4),
+        ShellAlpha = 0.05,
+        PanelBg    = Color3.fromRGB(7, 7, 9),
+        GroupBg    = Color3.fromRGB(13, 13, 16),
+        RowHover   = Color3.fromRGB(20, 20, 24),
+        PillBg     = Color3.fromRGB(24, 24, 29),
+        InputBg    = Color3.fromRGB(5, 5, 7),
+        ScrollBar  = Color3.fromRGB(48, 48, 56),
+        ToggleOff  = Color3.fromRGB(52, 52, 58),
     },
-    violet = {
-        Accent       = Color3.fromRGB(134, 86, 232),
-        AccentBorder = Color3.fromRGB(182, 148, 252),
-        ToggleOn     = Color3.fromRGB(142, 98, 238),
+    carbon = {
+        ShellBg    = Color3.fromRGB(22, 22, 24),
+        ShellAlpha = 0.10,
+        PanelBg    = Color3.fromRGB(28, 28, 31),
+        GroupBg    = Color3.fromRGB(36, 36, 40),
+        RowHover   = Color3.fromRGB(45, 45, 50),
+        PillBg     = Color3.fromRGB(50, 50, 56),
+        InputBg    = Color3.fromRGB(23, 23, 26),
+        ScrollBar  = Color3.fromRGB(78, 78, 86),
+        ToggleOff  = Color3.fromRGB(76, 76, 84),
     },
-    amber = {
-        Accent       = Color3.fromRGB(224, 146, 46),
-        AccentBorder = Color3.fromRGB(248, 188, 102),
-        ToggleOn     = Color3.fromRGB(232, 156, 52),
+    midnight = {
+        ShellBg    = Color3.fromRGB(8, 11, 18),
+        ShellAlpha = 0.10,
+        PanelBg    = Color3.fromRGB(12, 17, 26),
+        GroupBg    = Color3.fromRGB(18, 25, 38),
+        RowHover   = Color3.fromRGB(25, 34, 50),
+        PillBg     = Color3.fromRGB(30, 40, 58),
+        InputBg    = Color3.fromRGB(10, 14, 22),
+        ScrollBar  = Color3.fromRGB(56, 70, 96),
+        ToggleOff  = Color3.fromRGB(54, 66, 88),
     },
-    crimson = {
-        Accent       = Color3.fromRGB(216, 72, 86),
-        AccentBorder = Color3.fromRGB(246, 132, 142),
-        ToggleOn     = Color3.fromRGB(220, 78, 92),
+    slate = {
+        ShellBg    = Color3.fromRGB(26, 28, 32),
+        ShellAlpha = 0.10,
+        PanelBg    = Color3.fromRGB(33, 36, 42),
+        GroupBg    = Color3.fromRGB(42, 46, 54),
+        RowHover   = Color3.fromRGB(50, 55, 64),
+        PillBg     = Color3.fromRGB(56, 61, 72),
+        InputBg    = Color3.fromRGB(27, 30, 35),
+        ScrollBar  = Color3.fromRGB(86, 92, 104),
+        ToggleOff  = Color3.fromRGB(80, 86, 98),
     },
 }
 
-local THEME_NAMES = { "obsidian", "emerald", "violet", "amber", "crimson" }
+local THEME_NAMES = { "obsidian", "void", "carbon", "midnight", "slate" }
 
 local function buildTheme(presetName)
     local p = THEMES[presetName] or THEMES.obsidian
     return {
-        ShellBg           = Color3.fromRGB(14, 15, 17),
-        PanelBg           = Color3.fromRGB(19, 20, 23),
-        GroupBg           = Color3.fromRGB(27, 28, 32),
-        RowHover          = Color3.fromRGB(34, 36, 41),
-        PillBg            = Color3.fromRGB(38, 40, 46),
-        InputBg           = Color3.fromRGB(17, 18, 21),
+        ShellBg           = p.ShellBg,
+        ShellAlpha        = p.ShellAlpha,
+        PanelBg           = p.PanelBg,
+        GroupBg           = p.GroupBg,
+        RowHover          = p.RowHover,
+        PillBg            = p.PillBg,
+        InputBg           = p.InputBg,
         Border            = Color3.new(1, 1, 1),
         BorderAlpha       = 0.89,
         BorderSoft        = Color3.new(1, 1, 1),
         BorderSoftAlpha   = 0.93,
         DividerAlpha      = 0.93,
-        ScrollBar         = Color3.fromRGB(64, 67, 76),
-        ToggleOn          = p.ToggleOn,
-        ToggleOff         = Color3.fromRGB(68, 70, 76),
+        ScrollBar         = p.ScrollBar,
+        ToggleOn          = Color3.fromRGB(48, 205, 102),
+        ToggleOff         = p.ToggleOff,
         KnobColor         = Color3.new(1, 1, 1),
-        Accent            = p.Accent,
-        AccentBorder      = p.AccentBorder,
+        Accent            = Color3.fromRGB(58, 130, 246),
+        AccentBorder      = Color3.fromRGB(110, 162, 255),
         SuccessTintBg     = Color3.fromRGB(22, 42, 31),
         SuccessTintBorder = Color3.fromRGB(48, 110, 76),
         SuccessText       = Color3.fromRGB(116, 226, 162),
@@ -128,7 +160,7 @@ function CoolGUI.new(opts)
         ConfigFolder   = opts.configFolder or opts.guiName or "CoolGUI",
         Title          = opts.title or "Cool GUI",
         Subtitle       = opts.subtitle or "Template",
-        Version        = opts.version or "v2.0",
+        Version        = opts.version or "v2.1",
         Glyph          = opts.glyph or "C",
         ToggleKey      = opts.toggleKey or Enum.KeyCode.RightShift,
         Width          = opts.width or 684,
@@ -364,13 +396,16 @@ function CoolGUI.new(opts)
         Name = "MainWindow",
         Size = UDim2.fromScale(1, 1),
         BackgroundColor3 = THEME.ShellBg,
-        BackgroundTransparency = 0.14,
+        BackgroundTransparency = THEME.ShellAlpha,
         BorderSizePixel = 0,
         ClipsDescendants = false,
         ZIndex = 2,
     }, Root)
     addCorner(Window, 12)
     addStroke(Window, THEME.Border, 1, THEME.BorderAlpha)
+    onThemeChange(function()
+        tween(Window, { BackgroundColor3 = THEME.ShellBg, BackgroundTransparency = THEME.ShellAlpha }, 0.2)
+    end)
 
     -- Hover tooltip (appears only when a row title or description is truncated)
     local Tooltip = make("TextLabel", {
@@ -390,6 +425,9 @@ function CoolGUI.new(opts)
     addCorner(Tooltip, 7)
     addStroke(Tooltip, THEME.Border, 1, THEME.BorderAlpha)
     addPad(Tooltip, 6, 9, 6, 9)
+    onThemeChange(function()
+        Tooltip.BackgroundColor3 = THEME.GroupBg
+    end)
 
     local tooltipOwner = nil
     local function hideTooltip(lbl)
@@ -451,6 +489,10 @@ function CoolGUI.new(opts)
         ScrollBarImageColor3 = THEME.ScrollBar,
         ZIndex = 22,
     }, DropdownPanel)
+    onThemeChange(function()
+        tween(DropdownPanel, { BackgroundColor3 = THEME.GroupBg }, 0.2)
+        DropdownScroll.ScrollBarImageColor3 = THEME.ScrollBar
+    end)
     addPad(DropdownScroll, 5, 5, 5, 5)
     make("UIListLayout", {
         Padding = UDim.new(0, 2),
@@ -742,14 +784,14 @@ function CoolGUI.new(opts)
 
     local floatDot = make("Frame", {
         Size = UDim2.fromOffset(7, 7),
-        BackgroundColor3 = THEME.Accent,
+        BackgroundColor3 = THEME.TextSecondary,
         BorderSizePixel = 0,
         LayoutOrder = 1,
         ZIndex = 36,
     }, FloatBtn)
     addCorner(floatDot, 4)
     onThemeChange(function()
-        tween(floatDot, { BackgroundColor3 = THEME.Accent }, 0.16)
+        tween(FloatBtn, { BackgroundColor3 = THEME.ShellBg }, 0.2)
     end)
 
     make("TextLabel", {
@@ -885,6 +927,9 @@ function CoolGUI.new(opts)
     addCorner(VersionBadge, 6)
     addStroke(VersionBadge, THEME.BorderSoft, 1)
     addPad(VersionBadge, 0, 8, 0, 8)
+    onThemeChange(function()
+        tween(VersionBadge, { BackgroundColor3 = THEME.GroupBg }, 0.2)
+    end)
 
     local SubLbl = make("TextLabel", {
         Size = UDim2.new(1, -170, 0, 14),
@@ -1236,6 +1281,11 @@ function CoolGUI.new(opts)
     }, Window)
     addCorner(ContentArea, 10)
     addStroke(ContentArea, THEME.BorderSoft, 1)
+    onThemeChange(function()
+        SideList.ScrollBarImageColor3 = THEME.ScrollBar
+        tween(SideFooter, { BackgroundColor3 = THEME.GroupBg }, 0.2)
+        tween(ContentArea, { BackgroundColor3 = THEME.PanelBg }, 0.2)
+    end)
 
     -- Optional compact search strip at top of content sheet
     local searchTopPad = 0
@@ -1270,6 +1320,9 @@ function CoolGUI.new(opts)
         }, ContentArea)
         addCorner(SearchBar, 7)
         local searchStroke = addStroke(SearchBar, THEME.BorderSoft, 1)
+        onThemeChange(function()
+            tween(SearchBar, { BackgroundColor3 = THEME.InputBg }, 0.2)
+        end)
 
         local SearchBox = make("TextBox", {
             Size = UDim2.new(1, -34, 1, 0),
@@ -1358,15 +1411,11 @@ function CoolGUI.new(opts)
             tween(st, { Color = nsc, Transparency = nst }, 0.12)
         end
 
-        if kind == "accent" then
-            onThemeChange(function()
-                if kind == "accent" then
-                    local nbg, _, nsc, _ = paletteFor("accent")
-                    tween(b, { BackgroundColor3 = nbg }, 0.16)
-                    tween(st, { Color = nsc }, 0.16)
-                end
-            end)
-        end
+        onThemeChange(function()
+            local nbg, ntc, nsc, nst = paletteFor(kind)
+            tween(b, { BackgroundColor3 = nbg, TextColor3 = ntc }, 0.2)
+            tween(st, { Color = nsc, Transparency = nst }, 0.2)
+        end)
 
         b.MouseEnter:Connect(function()
             local curBg = select(1, paletteFor(kind))
@@ -1663,10 +1712,20 @@ function CoolGUI.new(opts)
                 BackgroundTransparency = isSel and 0.12 or 1,
             }, 0.14)
             tween(t.label, { TextColor3 = isSel and THEME.TextPrimary or THEME.TextSecondary }, 0.14)
-            tween(t.indicator, { BackgroundTransparency = isSel and 0 or 1 }, 0.14)
         end
         if searchQuery ~= "" then applySearchFilter() end
     end
+
+    onThemeChange(function()
+        for _, t in ipairs(tabs) do
+            local isSel = (t == activeTab)
+            tween(t.btn, {
+                BackgroundColor3 = isSel and THEME.PillBg or THEME.ShellBg,
+                BackgroundTransparency = isSel and 0.12 or 1,
+            }, 0.2)
+            t.page.ScrollBarImageColor3 = THEME.ScrollBar
+        end
+    end)
 
     function UI:addCategory(title)
         local btn = make("TextButton", {
@@ -1721,21 +1780,9 @@ function CoolGUI.new(opts)
         addCorner(btn, 7)
         if catObj and catObj.items then table.insert(catObj.items, btn) end
 
-        local indicator = make("Frame", {
-            Size = UDim2.fromOffset(3, 14),
-            Position = UDim2.new(0, 4, 0.5, -7),
-            BackgroundColor3 = THEME.Accent,
-            BackgroundTransparency = 1,
-            BorderSizePixel = 0,
-        }, btn)
-        addCorner(indicator, 2)
-        onThemeChange(function()
-            tween(indicator, { BackgroundColor3 = THEME.Accent }, 0.16)
-        end)
-
         local lbl = make("TextLabel", {
-            Size = UDim2.new(1, -20, 1, 0),
-            Position = UDim2.fromOffset(12, 0),
+            Size = UDim2.new(1, -16, 1, 0),
+            Position = UDim2.fromOffset(10, 0),
             BackgroundTransparency = 1,
             Text = name,
             TextXAlignment = Enum.TextXAlignment.Left,
@@ -1774,7 +1821,7 @@ function CoolGUI.new(opts)
             LayoutOrder = 9999,
         }, page)
 
-        local tabObj = { btn = btn, label = lbl, indicator = indicator, page = page, groups = {}, emptyLbl = emptyLbl }
+        local tabObj = { btn = btn, label = lbl, page = page, groups = {}, emptyLbl = emptyLbl }
         table.insert(tabs, tabObj)
 
         btn.Activated:Connect(function() selectTab(tabObj) end)
@@ -1807,6 +1854,9 @@ function CoolGUI.new(opts)
             addCorner(group, 11)
             addStroke(group, THEME.BorderSoft, 1)
             make("UIListLayout", { SortOrder = Enum.SortOrder.LayoutOrder }, group)
+            onThemeChange(function()
+                tween(group, { BackgroundColor3 = THEME.GroupBg }, 0.2)
+            end)
 
             local itemCount = 0
             local headerBtn, headerChev = nil, nil
@@ -2032,9 +2082,8 @@ function CoolGUI.new(opts)
                 end
 
                 onThemeChange(function()
-                    if state then
-                        tween(trackBg, { BackgroundColor3 = THEME.ToggleOn }, 0.16)
-                    end
+                    hit.BackgroundColor3 = THEME.RowHover
+                    tween(trackBg, { BackgroundColor3 = state and THEME.ToggleOn or THEME.ToggleOff }, 0.2)
                 end)
 
                 hit.Activated:Connect(function()
@@ -2304,8 +2353,8 @@ function CoolGUI.new(opts)
                 addCorner(fill, 3)
 
                 onThemeChange(function()
-                    tween(fill, { BackgroundColor3 = THEME.Accent }, 0.16)
-                    tween(inputStroke, { Color = THEME.Accent }, 0.16)
+                    tween(inputBox, { BackgroundColor3 = THEME.InputBg }, 0.2)
+                    tween(trackBar, { BackgroundColor3 = THEME.ToggleOff }, 0.2)
                 end)
 
                 local knob = make("TextButton", {
@@ -2418,6 +2467,9 @@ function CoolGUI.new(opts)
                 box.FocusLost:Connect(function(enterPressed)
                     tween(st, { Color = THEME.BorderSoft, Transparency = THEME.BorderSoftAlpha }, 0.12)
                     if onSubmit then onSubmit(box.Text, enterPressed) end
+                end)
+                onThemeChange(function()
+                    tween(box, { BackgroundColor3 = THEME.InputBg }, 0.2)
                 end)
 
                 registerFlag(flag, {

@@ -7,9 +7,9 @@ local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qrypt
 local UI = CoolGUI.new({
     title          = "Cool GUI",
     subtitle       = "Template",
-    version        = "v2.0",
+    version        = "v2.1",
     glyph          = "C",
-    theme          = "obsidian", -- obsidian | emerald | violet | amber | crimson
+    theme          = "obsidian", -- obsidian | void | carbon | midnight | slate
     configFolder   = "CoolGUI",
     toggleKey      = Enum.KeyCode.RightShift,
     search         = true,       -- built-in search bar at top of content sheet
@@ -66,7 +66,7 @@ mapGroup:addLabel("Add teleport, ESP, or map controls here.")
 -- Misc -> Settings
 local interfaceGroup = tabMisc:addGroup("Interface", true)
 local themeIdx = table.find(CoolGUI.ThemeNames, UI:getTheme()) or 1
-interfaceGroup:addDropdown("Accent Theme", "Switch the UI accent color live.", CoolGUI.ThemeNames, themeIdx, function(name)
+interfaceGroup:addDropdown("Theme", "Switch dark shades across the entire GUI.", CoolGUI.ThemeNames, themeIdx, function(name)
     UI:setTheme(name)
     UI:setStatus("Theme: " .. name)
 end, "uiTheme")

@@ -29,7 +29,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/mai
 - Header window controls: **Minimize**, **Maximize** (button + double-click header), and **two-click Close**
 - **Rebindable hide/show key** (`RightShift` default; `Esc` / `Backspace` clears)
 - **Built-in Search Bar** — filters controls across groups (opens collapsed matches automatically, dims tabs with no hits)
-- **Live Theme Switcher** (`UI:setTheme`) with 5 presets: `obsidian`, `emerald`, `violet`, `amber`, `crimson`
+- **Live Theme Switcher** (`UI:setTheme`) — shifts the **entire GUI** between 5 shades of dark/black: `obsidian`, `void`, `carbon`, `midnight`, `slate`
 - **Toast Notifications** (`UI:notify`) with progress bar, click-to-dismiss, and 4-toast cap
 - **Hover Tooltips** — only pops up when a row title/description is truncated
 - **Built-in Config Manager** (`tab:addConfigGroup()`) — JSON profiles with Save / Load / **two-click Delete** / Reset, safe Auto-Load validation, and duplicate-flag warnings in Output
@@ -45,7 +45,7 @@ local UI = CoolGUI.new({
     subtitle       = "Hub",
     version        = "v1.0",
     glyph          = "M",
-    theme          = "obsidian", -- obsidian | emerald | violet | amber | crimson
+    theme          = "obsidian", -- obsidian | void | carbon | midnight | slate
     configFolder   = "MyScript", -- keeps configs separate per script
     toggleKey      = Enum.KeyCode.RightShift,
     search         = true,
@@ -75,7 +75,7 @@ group:addLabel("Wrapped helper or status text.")
 tab:addConfigGroup("Configs", true)
 
 -- Window & config helpers
-UI:setTheme("violet")
+UI:setTheme("void")
 UI:resetWindow()
 UI:notify("Title", "Message", "success", 3.5) -- info | success | warning | danger
 UI:setStatus("Running", "success")          -- default | success | warning | danger
