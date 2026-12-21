@@ -1,4 +1,4 @@
--- Cool GUI Library (v3.4)
+-- Cool GUI Library (v3.5)
 -- Minimal, polished Dark Glass UI library for Roblox scripts.
 -- API & guide: https://github.com/Qryptic0/cool-gui
 --
@@ -140,7 +140,7 @@ function CoolGUI.new(opts)
         ConfigFolder   = opts.configFolder or opts.guiName or "CoolGUI",
         Title          = opts.title or "Cool GUI",
         Subtitle       = opts.subtitle or "Template",
-        Version        = opts.version or "v3.4",
+        Version        = opts.version or "v3.5",
         ConfigVersion  = opts.configVersion or 1,
         PerPlace       = (opts.perPlace == true),
         AutoSave       = (opts.autoSave == true),
@@ -591,6 +591,7 @@ function CoolGUI.new(opts)
     }, DropdownScroll)
 
     local activeDropdownBtn, activeDropdownFilter, activeDropdownNav = nil, nil, nil
+    local closeColorPicker = function() end
     local function closeDropdown()
         hideTooltip()
         DropdownBackdrop.Visible, DropdownPanel.Visible = false, false
@@ -671,7 +672,7 @@ function CoolGUI.new(opts)
             focusIdx = ((focusIdx + dir - 1) % #vis) + 1
             local cur = vis[focusIdx]
             paintItem(cur, true)
-            local itemY = (cur.idx - 1) * 30
+            local itemY = (focusIdx - 1) * 30
             if itemY < DropdownScroll.CanvasPosition.Y then
                 DropdownScroll.CanvasPosition = Vector2.new(0, itemY)
             elseif itemY + 30 > DropdownScroll.CanvasPosition.Y + DropdownScroll.AbsoluteSize.Y - 10 then
@@ -703,8 +704,9 @@ function CoolGUI.new(opts)
         DropdownScroll.CanvasPosition = Vector2.new(0, initScrollY)
         local openUp = ay < anchorBtn.AbsolutePosition.Y
         local fx, fy = math.floor(ax - gp.X), math.floor(ay - gp.Y)
+        local anchorBottomY = fy + math.floor(menuH)
         DropdownPanel.Size = UDim2.fromOffset(math.floor(menuW), 0)
-        DropdownPanel.Position = UDim2.fromOffset(fx, openUp and (fy + math.floor(menuH)) or fy)
+        DropdownPanel.Position = UDim2.fromOffset(fx, openUp and anchorBottomY or fy)
         DropdownBackdrop.Visible, DropdownPanel.Visible = true, true
         tween(DropdownPanel, { Size = UDim2.fromOffset(math.floor(menuW), math.floor(menuH)), Position = UDim2.fromOffset(fx, fy) }, 0.12)
 
@@ -721,7 +723,9 @@ function CoolGUI.new(opts)
                 DropdownEmpty.Visible = (shown == 0)
                 DropdownScroll.CanvasPosition = Vector2.zero
                 local nh = math.min(math.max(1, shown) * 28 + math.max(0, shown - 1) * 2 + 10 + topOff, 244)
-                tween(DropdownPanel, { Size = UDim2.fromOffset(math.floor(menuW), math.floor(nh)) }, 0.1)
+                local targetProps = { Size = UDim2.fromOffset(math.floor(menuW), math.floor(nh)) }
+                if openUp then targetProps.Position = UDim2.fromOffset(fx, anchorBottomY - math.floor(nh)) end
+                tween(DropdownPanel, targetProps, 0.1)
             end
         end
     end
@@ -753,6 +757,7 @@ function CoolGUI.new(opts)
         local dedupKey = tStr .. "\0" .. mStr
         local now = tick()
         if (now - (recentToasts[dedupKey] or 0)) < 1.0 then return end
+        for k, ts in pairs(recentToasts) do if (now - ts) > 5.0 then recentToasts[k] = nil end end
         recentToasts[dedupKey] = now
 
         toastSeq += 1
@@ -858,7 +863,7 @@ function CoolGUI.new(opts)
     local activeKeybindCancel, keybindListeners = nil, {}
     rootScale.Scale = uiScale
     local function setVisible(show)
-        closeDropdown(); hideTooltip()
+        closeDropdown(); closeColorPicker(); hideTooltip()
         if activeKeybindCancel then activeKeybindCancel() end
         cancelScaleTween()
         if show then
@@ -1024,7 +1029,7 @@ function CoolGUI.new(opts)
     MaxBtn.MouseLeave:Connect(function() tween(MaxBtn, { BackgroundTransparency = 1 }); tween(maxStroke, { Color = THEME.TextSecondary }) end)
 
     local function toggleMaximize()
-        closeDropdown(); stopMotion(false); cancelWindowTweens()
+        closeDropdown(); closeColorPicker(); stopMotion(false); cancelWindowTweens()
         local vp = getViewport()
         if not winMaximized then
             local cx, cy = getRootCenterPx()
@@ -1080,7 +1085,7 @@ function CoolGUI.new(opts)
                 if now - lastClick < 0.3 then lastClick = 0; toggleMaximize(); return end
                 lastClick = now
                 if winMaximized then return end
-                closeDropdown(); stopMotion(false); cancelWindowTweens()
+                closeDropdown(); closeColorPicker(); stopMotion(false); cancelWindowTweens()
                 local cx, cy = getRootCenterPx()
                 draggingWin, dragTouch, dragStart, dragOrigPos = true, false, UserInputService:GetMouseLocation(), Vector2.new(cx, cy)
                 dragConn = RunService.RenderStepped:Connect(function()
@@ -1088,7 +1093,7 @@ function CoolGUI.new(opts)
                 end)
             elseif inp.UserInputType == Enum.UserInputType.Touch then
                 if winMaximized then return end
-                closeDropdown(); stopMotion(false); cancelWindowTweens()
+                closeDropdown(); closeColorPicker(); stopMotion(false); cancelWindowTweens()
                 local cx, cy = getRootCenterPx()
                 draggingWin, dragTouch, dragStart, dragOrigPos = true, true, inp.Position, Vector2.new(cx, cy)
             end
@@ -1106,7 +1111,7 @@ function CoolGUI.new(opts)
     ResizeGrip.InputBegan:Connect(function(inp)
         local m, t = inp.UserInputType == Enum.UserInputType.MouseButton1, inp.UserInputType == Enum.UserInputType.Touch
         if not (m or t) then return end
-        closeDropdown(); stopMotion(false); cancelWindowTweens()
+        closeDropdown(); closeColorPicker(); stopMotion(false); cancelWindowTweens()
         if winMaximized then winMaximized = false; maxBox.Size = UDim2.fromOffset(10, 10) end
         local cx, cy = getRootCenterPx()
         resizingWin, dragTouch = true, t
@@ -1278,8 +1283,9 @@ function CoolGUI.new(opts)
     addCorner(cpPreview, RADIUS.sm); addStroke(cpPreview, THEME.BorderSoft, 1)
     local cpHexBox = makeInputBox(ColorPanel, { Size = UDim2.new(1, -34, 0, 26), Position = UDim2.new(0, 34, 1, -26), Text = "#FFFFFF", PlaceholderText = "#RRGGBB", ZIndex = 26 })
 
-    local activeColorBtn, cpState = nil, { h = 0, s = 0, v = 1, onChange = nil }
-    local function closeColorPicker()
+    local activeColorBtn, cpDragMode, cpState = nil, nil, { h = 0, s = 0, v = 1, onChange = nil }
+    closeColorPicker = function()
+        cpDragMode = nil
         ColorBackdrop.Visible, ColorPanel.Visible, activeColorBtn = false, false, nil
     end
     local function paintColorPicker(fire)
@@ -1289,9 +1295,8 @@ function CoolGUI.new(opts)
         hueCursor.Position = UDim2.fromScale(0.5, cpState.h)
         cpPreview.BackgroundColor3 = col
         cpHexBox.Text = colorToHex(col)
-        if fire and cpState.onChange then cpState.onChange(col) end
+        if fire and cpState.onChange then safeCall("colorPicker", cpState.onChange, col) end
     end
-    local cpDragMode = nil
     local function updateCP(pos)
         if cpDragMode == "sv" then
             cpState.s = math.clamp((pos.X - svBox.AbsolutePosition.X) / math.max(1, svBox.AbsoluteSize.X), 0, 1)
@@ -1317,8 +1322,9 @@ function CoolGUI.new(opts)
     cpHexBox.FocusLost:Connect(function(enter)
         if enter then
             local c = hexToColor(cpHexBox.Text)
-            if c then cpState.h, cpState.s, cpState.v = c:ToHSV(); paintColorPicker(true) else cpHexBox.Text = colorToHex(Color3.fromHSV(cpState.h, cpState.s, cpState.v)) end
+            if c then cpState.h, cpState.s, cpState.v = c:ToHSV(); paintColorPicker(true); return end
         end
+        cpHexBox.Text = colorToHex(Color3.fromHSV(cpState.h, cpState.s, cpState.v))
     end)
     ColorBackdrop.Activated:Connect(closeColorPicker)
 
@@ -1536,7 +1542,7 @@ function CoolGUI.new(opts)
         return autoSaveEnabled
     end
     function UI:getConfigFolder() return cfgDir end
-    function UI:exportConfig()
+    local function encodeConfig()
         local payload = { _version = cfg.ConfigVersion }
         for flag, entry in pairs(flags) do
             local ok, val = pcall(entry.get)
@@ -1544,6 +1550,11 @@ function CoolGUI.new(opts)
         end
         local okE, json = pcall(function() return HttpService:JSONEncode(payload) end)
         if not okE then return false, "Failed to encode config JSON." end
+        return true, json
+    end
+    function UI:exportConfig()
+        local okE, json = encodeConfig()
+        if not okE then return false, json end
         if fsClipboard then pcall(fsClipboard, json) end
         return true, json
     end
@@ -1582,7 +1593,7 @@ function CoolGUI.new(opts)
         if not fsWrite then return false, "Executor does not support saving files." end
         local prof = cleanProfile(name or activeProfile)
         ensureDir(cfgDir)
-        local okE, json = UI:exportConfig()
+        local okE, json = encodeConfig()
         if not okE then return false, json end
         local okW, err = pcall(fsWrite, profilePath(prof), json)
         if not okW then return false, "Write failed: " .. tostring(err) end
@@ -1618,15 +1629,16 @@ function CoolGUI.new(opts)
         end
     end
     function UI:setAutoLoad(enabled, profileName)
-        autoLoadEnabled = (enabled == true)
-        if autoLoadEnabled and profileName and profileName ~= "" then
+        local nextEnabled = (enabled == true)
+        if nextEnabled and profileName and profileName ~= "" then
             local prof = cleanProfile(profileName)
             if not profileExists(prof) then
-                writeMeta(); notifyConfigListeners()
+                notifyConfigListeners()
                 return false, "Save '" .. prof .. "' first before setting it for Auto-Load."
             end
             activeProfile = prof
         end
+        autoLoadEnabled = nextEnabled
         local ok = writeMeta(); notifyConfigListeners()
         return ok
     end
@@ -1643,7 +1655,7 @@ function CoolGUI.new(opts)
     function UI:notify(title, message, kind, duration, nOpts) notify(title, message, kind, duration, nOpts) end
     function UI:getScale() return uiScale end
     function UI:setScale(s)
-        closeDropdown(); hideTooltip(); cancelWindowTweens()
+        closeDropdown(); closeColorPicker(); hideTooltip(); cancelWindowTweens()
         local newScale = math.clamp(tonumber(s) or 1, 0.75, 1.35)
         uiScale = newScale
         rootScale.Scale = newScale
@@ -1764,7 +1776,7 @@ function CoolGUI.new(opts)
     end
 
     function UI:confirm(title, message, onConfirm, cOpts)
-        closeDropdown(); hideTooltip()
+        closeDropdown(); closeColorPicker(); hideTooltip()
         cOpts = cOpts or {}
         confirmTitleLbl.Text = tostring(title or "Are you sure?")
         confirmMsgLbl.Text = tostring(message or "")
@@ -1778,7 +1790,7 @@ function CoolGUI.new(opts)
         tween(confirmScale, { Scale = 1 }, 0.16)
     end
     function UI:resetWindow()
-        cancelWindowTweens()
+        closeDropdown(); closeColorPicker(); hideTooltip(); cancelWindowTweens()
         winMaximized = false; maxBox.Size = UDim2.fromOffset(10, 10)
         local vp = getViewport()
         local sc = math.max(0.1, uiScale)
@@ -1800,7 +1812,7 @@ function CoolGUI.new(opts)
 
     -- Navigation builders
     local function selectTab(tabObj)
-        closeDropdown(); activeTab = tabObj
+        closeDropdown(); closeColorPicker(); activeTab = tabObj
         for _, t in ipairs(tabs) do
             local isSel = (t == tabObj)
             if isSel and not t.page.Visible then
@@ -1856,7 +1868,7 @@ function CoolGUI.new(opts)
         bindSurface(page, "ScrollBarImageColor3", "ScrollBar", nil, 0)
         addPad(page, cfg.Search and 4 or 10, 12, 12, 12)
         make("UIListLayout", { Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder }, page)
-        page:GetPropertyChangedSignal("CanvasPosition"):Connect(closeDropdown)
+        page:GetPropertyChangedSignal("CanvasPosition"):Connect(function() closeDropdown(); closeColorPicker() end)
 
         local emptyWrap = make("Frame", { Size = UDim2.new(1, 0, 0, 68), BackgroundTransparency = 1, Visible = false, LayoutOrder = 9999 }, page)
         make("UIListLayout", { Padding = UDim.new(0, 6), HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }, emptyWrap)
@@ -1933,7 +1945,7 @@ function CoolGUI.new(opts)
                 addCorner(headerBtn, 11)
                 local hLbl = make("TextLabel", { Size = UDim2.new(1, -40, 1, 0), Position = UDim2.fromOffset(14, 0), BackgroundTransparency = 1, Text = headerTitle, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = THEME.TextMuted, Font = Enum.Font.BuilderSansBold, TextSize = 12 }, headerBtn)
                 headerChev = makeChevron(headerBtn, UDim2.new(0, 16, 1, 0), UDim2.new(1, -24, 0, 0), expanded and 0 or 180, THEME.TextMuted, 11)
-                headerBtn.Activated:Connect(function() closeDropdown(); expanded = not expanded; syncExpanded() end)
+                headerBtn.Activated:Connect(function() closeDropdown(); closeColorPicker(); expanded = not expanded; syncExpanded() end)
                 headerBtn.MouseEnter:Connect(function() tween(hLbl, { TextColor3 = THEME.TextPrimary }, 0.12); tween(headerChev, { TextColor3 = THEME.TextPrimary }, 0.12) end)
                 headerBtn.MouseLeave:Connect(function() tween(hLbl, { TextColor3 = THEME.TextMuted }, 0.12); tween(headerChev, { TextColor3 = THEME.TextMuted }, 0.12) end)
             end
@@ -2190,7 +2202,12 @@ function CoolGUI.new(opts)
                     lastClick = now
                 end)
                 inputBox.FocusLost:Connect(function(enter)
-                    if enter then local num = tonumber((inputBox.Text or ""):gsub("%s+", "")); if num then apply(num, true, true) end end
+                    if enter then
+                        local raw = (inputBox.Text or ""):gsub("%s+", "")
+                        if suffix ~= "" and raw:sub(-#suffix) == suffix then raw = raw:sub(1, -#suffix - 1) end
+                        local num = tonumber(raw)
+                        if num then apply(num, true, true) end
+                    end
                     inputBox.Visible, valLbl.Visible = false, true
                 end)
 
@@ -2242,7 +2259,9 @@ function CoolGUI.new(opts)
                 end
                 btn.InputBegan:Connect(function(inp)
                     if inp.UserInputType == Enum.UserInputType.MouseButton2 and not activeKeybindCancel then
+                        local changed = (entry.key ~= defaultKey)
                         entry.key = defaultKey; btn.Text = keyName(defaultKey)
+                        if changed then checkConflict(defaultKey) end
                         if onChanged then safeCall(title, onChanged, defaultKey) end
                         scheduleAutoSave()
                     end
@@ -2403,6 +2422,7 @@ function CoolGUI.new(opts)
                     if onChanged then safeCall(title, onChanged, opt and opt.player or nil, opt, idx) end
                 end, flag)
                 local function refresh()
+                    if isTornDown then return end
                     local cur = drop.get()
                     local keepName = cur and cur.name
                     local updated = buildList()
@@ -2527,7 +2547,7 @@ function CoolGUI.new(opts)
                 UI:setStatus("Theme: " .. name)
                 if sOpts.onTheme then safeCall("onTheme", sOpts.onTheme, name) end
             end, "uiTheme")
-            local scaleSlider = uiGroup:addSlider("UI Scale", "Applies on release (double-click to type, right-click to reset).", 75, 130, math.floor(uiScale * 100 + 0.5), nil, {
+            local scaleSlider = uiGroup:addSlider("UI Scale", "Applies on release (double-click to type, right-click to reset).", 75, 135, math.floor(uiScale * 100 + 0.5), nil, {
                 step = 5,
                 suffix = "%",
                 onRelease = function(pct) UI:setScale(pct / 100) end,

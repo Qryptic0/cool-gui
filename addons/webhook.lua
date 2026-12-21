@@ -74,9 +74,12 @@ function Webhook.new(webhookUrl, opts)
     function api:send(title, description, fields, eOpts)
         local now = tick()
         if (now - lastSent) < minInterval then return false, "Rate limited." end
-        lastSent = now
+        if not getRequestFn() then return false, "Executor does not support HTTP requests." end
+        if url == "" then return false, "Webhook URL is empty." end
         local target = (eOpts and eOpts.waitForId) and (url .. (url:find("?", 1, true) and "&" or "?") .. "wait=true") or url
-        return sendRaw("POST", target, buildBody(title, description, fields, eOpts))
+        local ok, res = sendRaw("POST", target, buildBody(title, description, fields, eOpts))
+        if ok then lastSent = now end
+        return ok, res
     end
 
     function api:edit(messageId, title, description, fields, eOpts)

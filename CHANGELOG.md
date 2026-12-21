@@ -2,6 +2,14 @@
 
 All notable changes to **Cool GUI** are documented here.
 
+## v3.5 (Full Code & Live Roblox Audit Fixes)
+- Fixed `UI:saveConfig()` silently overwriting the user's clipboard on every save / auto-save (split `encodeConfig()` from `UI:exportConfig()`).
+- Fixed `UI:setAutoLoad(true, missingProfile)` leaving `autoLoad = true` in `_meta.json` even when validation returned `false`.
+- Closed the floating HSV color picker (`closeColorPicker`) on tab switch, scroll, hide, maximize, scale, drag/resize, confirm, and window reset; wrapped `cpState.onChange` in `safeCall`, cleared `cpDragMode` on close, and reverted invalid hex text on blur.
+- Fixed flipped-up dropdowns (`openUp`) staying detached when search filtering shrinks their height, and fixed keyboard `↑`/`↓` auto-scroll index after filtering.
+- Fixed slider inline editing rejecting values with the slider suffix (e.g. `85%`), aligned `addSettingsPreset` `UI Scale` max to `135%`, guarded `addPlayerDropdown` deferred refresh after unload, checked keybind conflicts on right-click reset, and pruned old `recentToasts` keys.
+- Fixed `addons/webhook.lua` locking out retries for `minInterval` when URL is empty or the HTTP request fails.
+
 ## v3.4 (Center-Anchored Fullscreen Scaling & Slider Overhaul)
 - Switched `Root.AnchorPoint` to `(0.5, 0.5)` and pinned maximized ("full screen") `Root.Position` to `UDim2.fromScale(0.5, 0.5)` so the UI stays mathematically dead-center at every scale (`75%–135%`), on viewport resize, and during open/maximize animations (with legacy top-left `_meta.json` migration via `anchor = "center"`).
 - Updated `placeWindowAt`, `resizeWindowAt` (keeping top-left pinned while dragging the bottom-right grip), `clampToViewport`, `toggleMaximize`, `UI:setScale`, and `UI:resetWindow` to cancel overlapping tweens and apply `UI:setScale` cleanly in sync.
