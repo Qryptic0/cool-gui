@@ -1,4 +1,4 @@
--- Cool GUI Library (v2.3 - Wave 1 Core Foundation)
+-- Cool GUI Library (v3.0)
 -- Minimal, polished Dark Glass UI library for Roblox scripts.
 -- API & guide: https://github.com/Qryptic0/cool-gui
 --
@@ -137,7 +137,7 @@ function CoolGUI.new(opts)
         ConfigFolder   = opts.configFolder or opts.guiName or "CoolGUI",
         Title          = opts.title or "Cool GUI",
         Subtitle       = opts.subtitle or "Template",
-        Version        = opts.version or "v2.5",
+        Version        = opts.version or "v3.0",
         ConfigVersion  = opts.configVersion or 1,
         PerPlace       = (opts.perPlace == true),
         AutoSave       = (opts.autoSave == true),

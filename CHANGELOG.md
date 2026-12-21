@@ -1,0 +1,45 @@
+# Changelog
+
+All notable changes to **Cool GUI** are documented here.
+
+## v3.0 (Wave 4 — Flagship Starter Pack)
+- Added `docs/API.md` (token-friendly full API reference).
+- Added `docs/PROMPT_GUIDE.md` (copy-paste prompts for new scripts & updates).
+- Added `CHANGELOG.md` and `.github/workflows/check.yml` automated Lua static check on push/PR.
+- Published pinned git tag & GitHub release `v3.0`.
+
+## v2.5 (Wave 3 — Power Controls & Config v2)
+- Added `addColorPicker` (floating HSV + hex overlay), `addNumberBox` (`- / +` stepper), `addProgressBar`, `addCopyRow`, `addBanner`, and live-synced `addPlayerDropdown`.
+- Added `tab:setBadge(text, style)`, `UI:prompt(...)`, `UI:createMiniHud(...)`, and keybind conflict detection + Hold mode.
+- Upgraded Config system to v2: schema versioning + `onMigrate`, debounced `autoSave`, `perPlace` scoping, clipboard `Export / Import`, and `UI:getFlag` / `UI:getFlags` / `UI:setFlag`.
+- Added `ColorPanel` and `PromptCard` to the unified `Escape` priority stack.
+
+## v2.4 (Wave 2 — Visual Perfection)
+- Calibrated border, divider, muted-text, scrollbar, and semantic tint colors individually for each dark theme (`obsidian`, `void`, `carbon`, `midnight`, `slate`).
+- Added 1px top-edge specular glass highlight, header hairline divider, concentric `RADIUS` / `FONT` design tokens, and subtle `0.45` scrollbars.
+- Added `0.32s` delayed fade-in tooltips, keyboard navigation (`↑`/`↓`/`Enter`/`Esc`) and auto-scroll/empty states in dropdowns, toast deduplication + action buttons, and clickable `Clear search`.
+- Added global `UI:setScale(0.75–1.35)` (saved in `_meta.json`), live `ViewportSize` re-clamping, touch-only hit-target bumps, and right-click reset on sliders & keybinds.
+
+## v2.3 (Wave 1 — Core Foundation & Refactor)
+- Refactored `library.lua` from `3,028` → `1,706` lines using `bindSurface`, `makeInputBox`, `makeChevron`, and `makeArmable`.
+- Added safe mounting (`gethui` → `CoreGui` → `PlayerGui` + `protect_gui`), unified `Escape`/input router, `UI.Capabilities`, and lifecycle helpers (`UI:isAlive`, `UI:track`, `UI:loop`, `UI:onUnload`, `UI:safeCall`).
+- Protected callbacks with `xpcall` and rate-limited error toasts.
+
+## v2.2
+- Added raw GitHub `?t=` cache-busting, saved floating pill position, `UI:confirm` modal, auto-search inside dropdowns with 8+ items, `addStatGrid`, live toast theme updates, and `Esc` search clear.
+
+## v2.1
+- Removed the sidebar left accent bar and replaced accent-color presets with 5 full-GUI dark/black themes (`obsidian`, `void`, `carbon`, `midnight`, `slate`).
+
+## v2.0
+- Split repo into `library.lua`, `example.lua`, and backwards-compatible `cool_gui.lua` wrapper.
+- Added floating draggable reopen pill, built-in search bar, saved window pos/size, hover tooltips, two-click config delete, safe Auto-Load validation, and duplicate-flag warnings.
+
+## v1.2
+- Added built-in JSON Config Manager (`tab:addConfigGroup()`), `UI:toggle()`, `Backspace` keybind clear, and naming cleanups (`World -> Map`).
+
+## v1.1
+- Added `CoolGUI.new` API, glass toast notifications, bottom-right resize grip, `addKeybind`, `addButtonRow`, dynamic `dropdown:setOptions`, and status tones.
+
+## v1.0
+- Initial minimal Obsidian Dark Glass template extracted from `spts-testing`.
