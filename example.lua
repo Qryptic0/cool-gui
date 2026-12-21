@@ -1,20 +1,20 @@
 -- Cool GUI Example (Main / World / Misc)
--- Loads library.lua from GitHub and builds a minimal starter hub.
+-- Loads library.lua from GitHub (cache-busted) and builds a clean starter hub.
 -- Copy this file as the base for any new Roblox script.
 
-local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/main/library.lua"))()
+local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/main/library.lua?t=" .. os.time()))()
 
 local UI = CoolGUI.new({
     title          = "Cool GUI",
     subtitle       = "Template",
-    version        = "v2.1",
+    version        = "v2.2",
     glyph          = "C",
     theme          = "obsidian", -- obsidian | void | carbon | midnight | slate
     configFolder   = "CoolGUI",
     toggleKey      = Enum.KeyCode.RightShift,
     search         = true,       -- built-in search bar at top of content sheet
-    floatingToggle = true,       -- draggable reopen pill when hidden
-    saveWindow     = true,       -- remembers window position & size
+    floatingToggle = true,       -- draggable reopen pill when hidden (position saved)
+    saveWindow     = true,       -- remembers window position, size & theme
 })
 
 local catMain  = UI:addCategory("Main")
@@ -27,8 +27,17 @@ local catMisc  = UI:addCategory("Misc")
 local tabMisc  = UI:addTab("Settings", catMisc)
 
 -- Main -> General (last arg on each control is its optional config flag)
+local overviewGroup = tabMain:addGroup("Overview", true)
+local stats = overviewGroup:addStatGrid({
+    { id = "state",  label = "Toggle", value = "OFF" },
+    { id = "slider", label = "Value",  value = "50" },
+    { id = "mode",   label = "Mode",   value = "Option A" },
+    { id = "theme",  label = "Theme",  value = UI:getTheme() },
+}, 2)
+
 local controlsGroup = tabMain:addGroup("Controls Example", true)
 controlsGroup:addToggle("Example Toggle", "Simple on/off switch.", false, function(on)
+    stats.set("state", on and "ON" or "OFF", on and UI.Theme.SuccessText or UI.Theme.TextPrimary)
     UI:setStatus("Toggle: " .. (on and "ON" or "OFF"), on and "success" or "default")
 end, "exampleToggle")
 controlsGroup:addButton("Example Button", "Runs a callback and fires a toast.", "Run", function()
@@ -36,11 +45,13 @@ controlsGroup:addButton("Example Button", "Runs a callback and fires a toast.", 
     UI:setStatus("Last action: Run", "success")
 end, "accent")
 controlsGroup:addSlider("Example Slider", "Drag to adjust (double-click value to type).", 0, 100, 50, function(val)
+    stats.set("slider", val)
     UI:setStatus("Slider: " .. tostring(val))
 end, { flag = "exampleSlider" })
 
 local inputsGroup = tabMain:addGroup("Selections & Input", true)
 inputsGroup:addDropdown("Mode", "Single-select floating dropdown.", { "Option A", "Option B", "Option C" }, 1, function(choice)
+    stats.set("mode", choice)
     UI:setStatus("Mode: " .. choice)
 end, "mode")
 inputsGroup:addMultiDropdown("Targets", "Multi-select dropdown with indicator dots.", { "One", "Two", "Three" }, { One = true }, function(list)
@@ -51,14 +62,17 @@ inputsGroup:addInput("Custom Text", "Triggers when focus leaves the box.", "Ente
         UI:setStatus("Input: " .. text)
     end
 end, "customText")
-inputsGroup:addLabel("Tip: Copy example.lua for your next script — library.lua handles all UI, search, themes, and configs.")
+inputsGroup:addLabel("Tip: Dropdowns with 8+ options automatically show an inline filter box.")
 
 -- World -> Map
 local mapGroup = tabMap:addGroup("Map Example", true)
 mapGroup:addToggle("World Feature", "Placeholder toggle for world tools.", false, function(on)
     UI:setStatus("World: " .. (on and "ON" or "OFF"))
 end, "worldFeature")
-mapGroup:addDropdown("Location", "Placeholder selector.", { "Spawn", "Area 1", "Area 2" }, 1, function(choice)
+mapGroup:addDropdown("Location", "Demo of auto-search dropdown (8+ items).", {
+    "Spawn", "City Center", "North Docks", "West Ridge",
+    "East Plaza", "Sky Island", "Lava Zone", "Ice Cavern", "Secret Cave",
+}, 1, function(choice)
     UI:setStatus("Location: " .. choice)
 end, "location")
 mapGroup:addLabel("Add teleport, ESP, or map controls here.")
@@ -68,6 +82,7 @@ local interfaceGroup = tabMisc:addGroup("Interface", true)
 local themeIdx = table.find(CoolGUI.ThemeNames, UI:getTheme()) or 1
 interfaceGroup:addDropdown("Theme", "Switch dark shades across the entire GUI.", CoolGUI.ThemeNames, themeIdx, function(name)
     UI:setTheme(name)
+    stats.set("theme", name)
     UI:setStatus("Theme: " .. name)
 end, "uiTheme")
 interfaceGroup:addKeybind("Toggle UI Key", "Click to rebind (Esc / Backspace clears).", UI:getToggleKey(), function(kc)

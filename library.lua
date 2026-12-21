@@ -160,7 +160,7 @@ function CoolGUI.new(opts)
         ConfigFolder   = opts.configFolder or opts.guiName or "CoolGUI",
         Title          = opts.title or "Cool GUI",
         Subtitle       = opts.subtitle or "Template",
-        Version        = opts.version or "v2.1",
+        Version        = opts.version or "v2.2",
         Glyph          = opts.glyph or "C",
         ToggleKey      = opts.toggleKey or Enum.KeyCode.RightShift,
         Width          = opts.width or 684,
@@ -200,6 +200,7 @@ function CoolGUI.new(opts)
     local activeProfile = "default"
     local autoLoadEnabled = false
     local savedWindow = nil
+    local savedFloatPos = nil
 
     local function ensureDir(path)
         if not fsMkDir then return false end
@@ -244,6 +245,9 @@ function CoolGUI.new(opts)
             if type(data.window) == "table" then
                 savedWindow = data.window
             end
+            if type(data.floatPos) == "table" then
+                savedFloatPos = data.floatPos
+            end
         end
     end
 
@@ -265,6 +269,7 @@ function CoolGUI.new(opts)
             lastProfile = activeProfile,
             theme = activeThemeName,
             window = cfg.SaveWindow and savedWindow or nil,
+            floatPos = cfg.SaveWindow and savedFloatPos or nil,
         }
         local okEnc, json = pcall(function() return HttpService:JSONEncode(payload) end)
         if not okEnc then return false end
@@ -479,6 +484,32 @@ function CoolGUI.new(opts)
     addCorner(DropdownPanel, 8)
     addStroke(DropdownPanel, THEME.Border, 1, THEME.BorderAlpha)
 
+    local DropdownSearchWrap = make("Frame", {
+        Size = UDim2.new(1, -10, 0, 26),
+        Position = UDim2.fromOffset(5, 5),
+        BackgroundColor3 = THEME.InputBg,
+        BorderSizePixel = 0,
+        Visible = false,
+        ZIndex = 22,
+    }, DropdownPanel)
+    addCorner(DropdownSearchWrap, 6)
+    addStroke(DropdownSearchWrap, THEME.BorderSoft, 1)
+
+    local DropdownSearchBox = make("TextBox", {
+        Size = UDim2.new(1, -16, 1, 0),
+        Position = UDim2.fromOffset(8, 0),
+        BackgroundTransparency = 1,
+        Text = "",
+        PlaceholderText = "Filter...",
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextColor3 = THEME.TextPrimary,
+        PlaceholderColor3 = THEME.TextMuted,
+        Font = Enum.Font.BuilderSansMedium,
+        TextSize = 11,
+        ClearTextOnFocus = false,
+        ZIndex = 23,
+    }, DropdownSearchWrap)
+
     local DropdownScroll = make("ScrollingFrame", {
         Size = UDim2.fromScale(1, 1),
         BackgroundTransparency = 1,
@@ -491,6 +522,7 @@ function CoolGUI.new(opts)
     }, DropdownPanel)
     onThemeChange(function()
         tween(DropdownPanel, { BackgroundColor3 = THEME.GroupBg }, 0.2)
+        tween(DropdownSearchWrap, { BackgroundColor3 = THEME.InputBg }, 0.2)
         DropdownScroll.ScrollBarImageColor3 = THEME.ScrollBar
     end)
     addPad(DropdownScroll, 5, 5, 5, 5)
@@ -500,13 +532,18 @@ function CoolGUI.new(opts)
     }, DropdownScroll)
 
     local activeDropdownBtn = nil
+    local activeDropdownFilter = nil
     local function closeDropdown()
         hideTooltip()
         DropdownBackdrop.Visible = false
         DropdownPanel.Visible = false
         activeDropdownBtn = nil
+        activeDropdownFilter = nil
     end
     DropdownBackdrop.Activated:Connect(closeDropdown)
+    DropdownSearchBox:GetPropertyChangedSignal("Text"):Connect(function()
+        if activeDropdownFilter then activeDropdownFilter(DropdownSearchBox.Text or "") end
+    end)
 
     local function openDropdown(anchorBtn, options, isSelectedFn, onSelect, minWidth, multiMode)
         if activeDropdownBtn == anchorBtn and DropdownPanel.Visible then
@@ -515,18 +552,28 @@ function CoolGUI.new(opts)
         end
         hideTooltip()
         activeDropdownBtn = anchorBtn
+        activeDropdownFilter = nil
 
         for _, ch in ipairs(DropdownScroll:GetChildren()) do
             if ch:IsA("TextButton") then ch:Destroy() end
         end
 
+        local showSearch = (#options >= 8)
+        local topOff = showSearch and 34 or 0
+        DropdownSearchWrap.Visible = showSearch
+        DropdownSearchBox.Text = ""
+        DropdownScroll.Position = UDim2.fromOffset(0, topOff)
+        DropdownScroll.Size = UDim2.new(1, 0, 1, -topOff)
+
+        local itemEntries = {}
         for i, opt in ipairs(options) do
+            local lblText = optionLabel(opt)
             local isSel = isSelectedFn and isSelectedFn(i, opt) or false
             local item = make("TextButton", {
                 Size = UDim2.new(1, 0, 0, 28),
                 BackgroundColor3 = isSel and THEME.PillBg or THEME.GroupBg,
                 BackgroundTransparency = isSel and 0.15 or 1,
-                Text = optionLabel(opt),
+                Text = lblText,
                 TextXAlignment = Enum.TextXAlignment.Left,
                 TextTruncate = Enum.TextTruncate.AtEnd,
                 TextColor3 = isSel and THEME.TextPrimary or THEME.TextSecondary,
@@ -538,6 +585,7 @@ function CoolGUI.new(opts)
             }, DropdownScroll)
             addCorner(item, 6)
             addPad(item, 0, 20, 0, 10)
+            table.insert(itemEntries, { btn = item, key = string.lower(lblText) })
 
             local dot = make("Frame", {
                 Size = UDim2.fromOffset(6, 6),
@@ -579,8 +627,8 @@ function CoolGUI.new(opts)
             end)
         end
 
-        local contentH = (#options * 28) + (math.max(0, #options - 1) * 2) + 10
-        local menuH = math.min(contentH, 210)
+        local listH = (#options * 28) + (math.max(0, #options - 1) * 2) + 10
+        local menuH = math.min(listH + topOff, showSearch and 244 or 210)
         local menuW = math.max(anchorBtn.AbsoluteSize.X, minWidth or 154)
 
         local guiPos, guiSize = ScreenGui.AbsolutePosition, ScreenGui.AbsoluteSize
@@ -604,6 +652,21 @@ function CoolGUI.new(opts)
             Size = UDim2.fromOffset(math.floor(menuW), math.floor(menuH)),
             Position = UDim2.fromOffset(fx, fy),
         }, 0.12)
+
+        if showSearch then
+            activeDropdownFilter = function(rawQuery)
+                local q = string.lower((rawQuery or ""):gsub("^%s+", ""):gsub("%s+$", ""))
+                local shown = 0
+                for _, entry in ipairs(itemEntries) do
+                    local match = (q == "" or entry.key:find(q, 1, true) ~= nil)
+                    entry.btn.Visible = match
+                    if match then shown += 1 end
+                end
+                DropdownScroll.CanvasPosition = Vector2.zero
+                local nh = math.min(math.max(1, shown) * 28 + math.max(0, shown - 1) * 2 + 10 + topOff, 244)
+                tween(DropdownPanel, { Size = UDim2.fromOffset(math.floor(menuW), math.floor(nh)) }, 0.1)
+            end
+        end
     end
 
     -- Toast notification stack (bottom-right, visible even when window is hidden)
@@ -625,6 +688,14 @@ function CoolGUI.new(opts)
 
     local toastSeq = 0
     local activeToasts = {}
+
+    onThemeChange(function()
+        for _, toastCard in ipairs(activeToasts) do
+            if toastCard and toastCard.Parent then
+                tween(toastCard, { BackgroundColor3 = THEME.GroupBg }, 0.2)
+            end
+        end
+    end)
 
     local function toastColor(kind)
         if kind == "success" then return THEME.ToggleOn end
@@ -760,11 +831,18 @@ function CoolGUI.new(opts)
     end
 
     -- Floating reopen pill (shown only while hidden so touch / cleared-keybind users can restore)
+    local initFloatPos = UDim2.new(0, 18, 1, -54)
+    if cfg.SaveWindow and type(savedFloatPos) == "table" and type(savedFloatPos.x) == "number" and type(savedFloatPos.y) == "number" then
+        local fx = math.floor(math.clamp(savedFloatPos.x, 6, math.max(6, initVP.X - 100)))
+        local fy = math.floor(math.clamp(savedFloatPos.y, 6, math.max(6, initVP.Y - 40)))
+        initFloatPos = UDim2.fromOffset(fx, fy)
+    end
+
     local FloatBtn = make("TextButton", {
         Name = "FloatingToggle",
         AutomaticSize = Enum.AutomaticSize.X,
         Size = UDim2.fromOffset(0, 34),
-        Position = UDim2.new(0, 18, 1, -54),
+        Position = initFloatPos,
         BackgroundColor3 = THEME.ShellBg,
         BackgroundTransparency = 0.12,
         Text = "",
@@ -867,6 +945,10 @@ function CoolGUI.new(opts)
                 fDragging = false
                 if not fMoved then
                     setVisible(true)
+                elseif cfg.SaveWindow then
+                    local relPos = FloatBtn.AbsolutePosition - ScreenGui.AbsolutePosition
+                    savedFloatPos = { x = math.floor(relPos.X + 0.5), y = math.floor(relPos.Y + 0.5) }
+                    writeMeta()
                 end
             end
         end))
@@ -1370,6 +1452,11 @@ function CoolGUI.new(opts)
         ClearSearch.Activated:Connect(function()
             SearchBox.Text = ""
         end)
+        track(UserInputService.InputBegan:Connect(function(inp)
+            if SearchBox:IsFocused() and inp.KeyCode == Enum.KeyCode.Escape then
+                SearchBox.Text = ""
+            end
+        end))
     end
 
     -- Shared widget button builders
@@ -1676,6 +1763,127 @@ function CoolGUI.new(opts)
         return cfg.ToggleKey
     end
 
+    -- Reusable confirmation modal dialog
+    local ConfirmBackdrop = make("TextButton", {
+        Name = "ConfirmBackdrop",
+        Size = UDim2.fromScale(1, 1),
+        BackgroundColor3 = Color3.new(0, 0, 0),
+        BackgroundTransparency = 1,
+        Text = "",
+        AutoButtonColor = false,
+        Visible = false,
+        ZIndex = 60,
+    }, ScreenGui)
+
+    local ConfirmCard = make("Frame", {
+        Name = "ConfirmCard",
+        AnchorPoint = Vector2.new(0.5, 0.5),
+        Position = UDim2.fromScale(0.5, 0.5),
+        Size = UDim2.fromOffset(320, 0),
+        AutomaticSize = Enum.AutomaticSize.Y,
+        BackgroundColor3 = THEME.GroupBg,
+        BorderSizePixel = 0,
+        Visible = false,
+        ZIndex = 61,
+    }, ScreenGui)
+    addCorner(ConfirmCard, 12)
+    addStroke(ConfirmCard, THEME.Border, 1, THEME.BorderAlpha)
+    addPad(ConfirmCard, 16, 18, 16, 18)
+    make("UIListLayout", {
+        Padding = UDim.new(0, 10),
+        SortOrder = Enum.SortOrder.LayoutOrder,
+    }, ConfirmCard)
+    local confirmScale = make("UIScale", {}, ConfirmCard)
+    onThemeChange(function()
+        tween(ConfirmCard, { BackgroundColor3 = THEME.GroupBg }, 0.2)
+    end)
+
+    local confirmTitleLbl = make("TextLabel", {
+        Size = UDim2.new(1, 0, 0, 20),
+        BackgroundTransparency = 1,
+        Text = "",
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextColor3 = THEME.TextPrimary,
+        Font = Enum.Font.BuilderSansBold,
+        TextSize = 15,
+        LayoutOrder = 1,
+        ZIndex = 62,
+    }, ConfirmCard)
+
+    local confirmMsgLbl = make("TextLabel", {
+        Size = UDim2.new(1, 0, 0, 0),
+        AutomaticSize = Enum.AutomaticSize.Y,
+        BackgroundTransparency = 1,
+        Text = "",
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextYAlignment = Enum.TextYAlignment.Top,
+        TextWrapped = true,
+        TextColor3 = THEME.TextSecondary,
+        Font = Enum.Font.BuilderSans,
+        TextSize = 12,
+        LayoutOrder = 2,
+        ZIndex = 62,
+    }, ConfirmCard)
+
+    local confirmBtnRow = make("Frame", {
+        Size = UDim2.new(1, 0, 0, 32),
+        BackgroundTransparency = 1,
+        LayoutOrder = 3,
+        ZIndex = 62,
+    }, ConfirmCard)
+    make("UIListLayout", {
+        FillDirection = Enum.FillDirection.Horizontal,
+        HorizontalAlignment = Enum.HorizontalAlignment.Right,
+        Padding = UDim.new(0, 8),
+        SortOrder = Enum.SortOrder.LayoutOrder,
+    }, confirmBtnRow)
+
+    local confirmCancelBtn = makePillButton(confirmBtnRow, UDim2.fromOffset(78, 30), UDim2.new(), "Cancel", "default")
+    confirmCancelBtn.LayoutOrder = 1
+    confirmCancelBtn.ZIndex = 63
+    local confirmOkBtn, _, setConfirmOkStyle = makePillButton(confirmBtnRow, UDim2.fromOffset(88, 30), UDim2.new(), "Confirm", "danger")
+    confirmOkBtn.LayoutOrder = 2
+    confirmOkBtn.ZIndex = 63
+
+    local activeConfirmCb = nil
+    local function closeConfirm()
+        activeConfirmCb = nil
+        ConfirmBackdrop.Visible = false
+        ConfirmCard.Visible = false
+        ConfirmBackdrop.BackgroundTransparency = 1
+    end
+
+    confirmCancelBtn.Activated:Connect(closeConfirm)
+    ConfirmBackdrop.Activated:Connect(closeConfirm)
+    confirmOkBtn.Activated:Connect(function()
+        local cb = activeConfirmCb
+        closeConfirm()
+        if cb then cb() end
+    end)
+    track(UserInputService.InputBegan:Connect(function(inp, gp)
+        if not gp and ConfirmCard.Visible and inp.KeyCode == Enum.KeyCode.Escape then
+            closeConfirm()
+        end
+    end))
+
+    function UI:confirm(title, message, onConfirm, cOpts)
+        closeDropdown()
+        hideTooltip()
+        cOpts = cOpts or {}
+        confirmTitleLbl.Text = tostring(title or "Are you sure?")
+        confirmMsgLbl.Text = tostring(message or "")
+        confirmCancelBtn.Text = tostring(cOpts.cancelText or "Cancel")
+        confirmOkBtn.Text = tostring(cOpts.confirmText or "Confirm")
+        setConfirmOkStyle(cOpts.style or "danger")
+        activeConfirmCb = onConfirm
+        ConfirmBackdrop.BackgroundTransparency = 1
+        confirmScale.Scale = 0.94
+        ConfirmBackdrop.Visible = true
+        ConfirmCard.Visible = true
+        tween(ConfirmBackdrop, { BackgroundTransparency = 0.52 }, 0.14)
+        tween(confirmScale, { Scale = 1 }, 0.16)
+    end
+
     function UI:resetWindow()
         winMaximized = false
         maxBox.Size = UDim2.fromOffset(10, 10)
@@ -1685,7 +1893,9 @@ function CoolGUI.new(opts)
         local tx = math.floor(math.max(0, (vp.X - tw) / 2))
         local ty = math.floor(math.max(0, (vp.Y - th) / 2))
         tween(Root, { Size = UDim2.fromOffset(tw, th), Position = UDim2.fromOffset(tx, ty) }, 0.22)
+        FloatBtn.Position = UDim2.new(0, 18, 1, -54)
         savedWindow = { x = tx, y = ty, w = tw, h = th }
+        savedFloatPos = nil
         writeMeta()
     end
 
@@ -2560,6 +2770,107 @@ function CoolGUI.new(opts)
                 }
             end
 
+            function groupApi:addStatGrid(items, cols)
+                local colCount = math.clamp(cols or 2, 1, 3)
+                local list = items or {}
+                local order, divWrap = nextRowSlot()
+                local wrap = make("Frame", {
+                    Size = UDim2.new(1, 0, 0, 0),
+                    AutomaticSize = Enum.AutomaticSize.Y,
+                    BackgroundTransparency = 1,
+                    LayoutOrder = order,
+                    Visible = expanded,
+                }, group)
+                addPad(wrap, 10, 12, 10, 12)
+                make("UIListLayout", {
+                    Padding = UDim.new(0, 8),
+                    SortOrder = Enum.SortOrder.LayoutOrder,
+                }, wrap)
+
+                local valueLabels = {}
+                local searchParts = {}
+                local rowGap = 8
+                local rowFrame = nil
+                local tileW = UDim2.new(1 / colCount, -math.ceil((rowGap * (colCount - 1)) / colCount), 1, 0)
+
+                for i, spec in ipairs(list) do
+                    if (i - 1) % colCount == 0 then
+                        rowFrame = make("Frame", {
+                            Size = UDim2.new(1, 0, 0, 46),
+                            BackgroundTransparency = 1,
+                            LayoutOrder = math.ceil(i / colCount),
+                        }, wrap)
+                        make("UIListLayout", {
+                            FillDirection = Enum.FillDirection.Horizontal,
+                            Padding = UDim.new(0, rowGap),
+                            SortOrder = Enum.SortOrder.LayoutOrder,
+                        }, rowFrame)
+                    end
+
+                    local tile = make("Frame", {
+                        Size = tileW,
+                        BackgroundColor3 = THEME.InputBg,
+                        BorderSizePixel = 0,
+                        LayoutOrder = ((i - 1) % colCount) + 1,
+                    }, rowFrame)
+                    addCorner(tile, 8)
+                    addStroke(tile, THEME.BorderSoft, 1)
+                    addPad(tile, 7, 10, 7, 10)
+                    onThemeChange(function()
+                        tween(tile, { BackgroundColor3 = THEME.InputBg }, 0.2)
+                    end)
+
+                    make("TextLabel", {
+                        Size = UDim2.new(1, 0, 0, 13),
+                        BackgroundTransparency = 1,
+                        Text = string.upper(tostring(spec.label or spec.id or "")),
+                        TextXAlignment = Enum.TextXAlignment.Left,
+                        TextTruncate = Enum.TextTruncate.AtEnd,
+                        TextColor3 = THEME.TextMuted,
+                        Font = Enum.Font.BuilderSansBold,
+                        TextSize = 10,
+                    }, tile)
+
+                    local vLbl = make("TextLabel", {
+                        Size = UDim2.new(1, 0, 0, 18),
+                        Position = UDim2.fromOffset(0, 14),
+                        BackgroundTransparency = 1,
+                        Text = tostring(spec.value or "--"),
+                        TextXAlignment = Enum.TextXAlignment.Left,
+                        TextTruncate = Enum.TextTruncate.AtEnd,
+                        TextColor3 = spec.color or THEME.TextPrimary,
+                        Font = Enum.Font.BuilderSansBold,
+                        TextSize = 13,
+                    }, tile)
+
+                    local id = spec.id or spec.label
+                    if id then valueLabels[id] = vLbl end
+                    table.insert(searchParts, tostring(spec.label or id or ""))
+                end
+
+                table.insert(rowEntries, {
+                    obj = wrap,
+                    div = divWrap,
+                    searchText = string.lower(table.concat(searchParts, " ")),
+                })
+
+                return {
+                    frame = wrap,
+                    set = function(id, val, color)
+                        local lbl = valueLabels[id]
+                        if not lbl then return end
+                        lbl.Text = tostring(val)
+                        if color then lbl.TextColor3 = color end
+                    end,
+                    setMany = function(map)
+                        for id, val in pairs(map) do
+                            local lbl = valueLabels[id]
+                            if lbl then lbl.Text = tostring(val) end
+                        end
+                    end,
+                }
+            end
+
             function groupApi:addLabel(text, color)
                 local order, divWrap = nextRowSlot()
                 local wrap = make("Frame", {
@@ -2656,9 +2967,11 @@ function CoolGUI.new(opts)
                     style = "default",
                     width = 52,
                     callback = function()
-                        UI:resetConfig()
-                        notify("Config Reset", "Restored all flagged settings to defaults.", "info")
-                        UI:setStatus("Settings reset")
+                        UI:confirm("Reset Settings?", "This restores all flagged controls back to their default values.", function()
+                            UI:resetConfig()
+                            notify("Config Reset", "Restored all flagged settings to defaults.", "info")
+                            UI:setStatus("Settings reset")
+                        end, { confirmText = "Reset", style = "danger" })
                     end,
                 },
             })
@@ -2698,6 +3011,7 @@ function CoolGUI.new(opts)
         stopMotion(false)
         closeDropdown()
         hideTooltip()
+        closeConfirm()
         if activeKeybindCancel then activeKeybindCancel() end
         for _, conn in ipairs(connections) do
             pcall(function() conn:Disconnect() end)
