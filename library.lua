@@ -1,4 +1,4 @@
--- Cool GUI Library (v3.7)
+-- Cool GUI Library (v3.8)
 -- Minimal, polished Dark Glass UI library for Roblox scripts.
 -- API & guide: https://github.com/Qryptic0/cool-gui
 --
@@ -12,7 +12,7 @@
 --   Escape               Closes the top layer: dialog, color picker, dropdown, search (Roblox opens its menu too, unless you are typing)
 --   Close button         Two-click confirm (prevents accidental unload)
 
-local VERSION = "v3.7"
+local VERSION = "v3.8"
 
 local Players = game:GetService("Players")
 if not game:IsLoaded() then pcall(function() game.Loaded:Wait() end) end
@@ -227,7 +227,7 @@ local CoolGUI = { Version = VERSION, Themes = THEMES, ThemeNames = THEME_NAMES }
 function CoolGUI.new(opts)
     opts = opts or {}
     local cfg = {
-        GuiName        = opts.guiName or "CoolGUI",
+        GuiName        = tostring(opts.guiName or opts.configFolder or "CoolGUI"), -- also what tells one hub from another
         ConfigFolder   = opts.configFolder or opts.guiName or "CoolGUI",
         Title          = opts.title or "Cool GUI",
         Subtitle       = opts.subtitle or "Template",
@@ -253,9 +253,13 @@ function CoolGUI.new(opts)
     }
 
     local globalEnv = (type(getgenv) == "function" and getgenv()) or _G
-    if type(globalEnv._CoolGUI_Teardown) == "function" then
-        pcall(globalEnv._CoolGUI_Teardown)
-        globalEnv._CoolGUI_Teardown = nil
+    -- Hubs that are open right now, by name. Starting one again replaces it; hubs with other names stay open beside it.
+    -- A hub is { gui, root, slot, toasts, scale(), close() }, and scripts may load different versions, so keep these fields.
+    if type(globalEnv._CoolGUI_Hubs) ~= "table" then globalEnv._CoolGUI_Hubs = {} end
+    local hubs = globalEnv._CoolGUI_Hubs
+    if hubs[cfg.GuiName] then
+        pcall(hubs[cfg.GuiName].close)
+        hubs[cfg.GuiName] = nil
     end
 
     -- Executor capability detection
@@ -285,12 +289,21 @@ function CoolGUI.new(opts)
     }
 
     -- Clean any existing ScreenGui across mount targets & pick safe parent
-    local function tryDestroyOld(container)
-        if not container then return end
+    local function destroyOld(container, name)
+        if not container or hubs[name] then return end
         pcall(function()
-            local old = container:FindFirstChild(cfg.GuiName)
-            if old then old:Destroy() end
+            local old = container:FindFirstChild(name)
+            if not old then return end
+            -- Before v3.8 there was one shared slot, holding the only hub that was open
+            local close = globalEnv._CoolGUI_Teardown
+            globalEnv._CoolGUI_Teardown = nil
+            if type(close) == "function" then pcall(close) end
+            old:Destroy()
         end)
+    end
+    local function tryDestroyOld(container)
+        destroyOld(container, cfg.GuiName)
+        if not opts.guiName then destroyOld(container, "CoolGUI") end -- the default name before v3.8
     end
     local huiRoot = nil
     if gethuiFn then
@@ -577,6 +590,45 @@ function CoolGUI.new(opts)
     if mountLabel == "PlayerGui" then ScreenGui.DisplayOrder = 1000 end -- stay above the game's own GUIs
     track(ScreenGui.Destroying:Connect(function() if teardownAll then teardownAll(true) end end))
 
+    -- This hub among the open ones. `slot` is the first free number; it keeps new windows, pills and toasts apart.
+    local hub = { gui = ScreenGui, slot = 0, scale = function() return uiScale end, close = function() if teardownAll then teardownAll() end end }
+    do
+        local taken = {}
+        for name, h in pairs(hubs) do
+            if h.gui.Parent then taken[h.slot] = true else hubs[name] = nil end
+        end
+        while taken[hub.slot] do hub.slot += 1 end
+        hubs[cfg.GuiName] = hub
+    end
+    local hubTools = {}
+    function hubTools.isOver(obj, at)
+        local rel, size = at - obj.AbsolutePosition, obj.AbsoluteSize
+        return rel.X >= 0 and rel.Y >= 0 and rel.X <= size.X and rel.Y <= size.Y
+    end
+    function hubTools.top(at) -- the front window, or the front one at that point
+        local top = nil
+        for _, h in pairs(hubs) do
+            if h.gui.Parent and h.root and h.root.Visible and (not at or hubTools.isOver(h.root, at)) and (not top or h.gui.DisplayOrder > top.gui.DisplayOrder) then top = h end
+        end
+        return top
+    end
+    function hubTools.bringToFront()
+        for _, h in pairs(hubs) do
+            if h ~= hub and h.gui.Parent and h.gui.DisplayOrder >= ScreenGui.DisplayOrder then ScreenGui.DisplayOrder = h.gui.DisplayOrder + 1 end
+        end
+    end
+    hubTools.bringToFront()
+    function hubTools.stackToasts() -- every hub's toasts share the corner, one stack above the other
+        local list, lift = {}, 0
+        for _, h in pairs(hubs) do if h.toasts and h.gui.Parent then table.insert(list, h) end end
+        table.sort(list, function(a, b) return a.slot < b.slot end)
+        for _, h in ipairs(list) do
+            h.toasts.Position = UDim2.new(1, -18, 1, -18 - math.ceil(lift / h.scale()))
+            local height = h.toasts.AbsoluteSize.Y
+            if height > 0 then lift += height + 8 end
+        end
+    end
+
     -- Everything that floats above the window (dropdown, picker, dialogs, toasts, pill, HUD) sits on one screen-sized
     -- layer that shares the window's UI Scale. Its size cancels the scale out, so (1, 1) is still the screen corner.
     local PopupLayer = make("Frame", { Name = "PopupLayer", Size = UDim2.fromScale(1 / uiScale, 1 / uiScale), BackgroundTransparency = 1, ZIndex = 20 }, ScreenGui)
@@ -611,7 +663,7 @@ function CoolGUI.new(opts)
     end
 
     -- normalSize is the size the user wants; the window shrinks to fit a small screen and grows back later
-    local normalSize, startPos = Vector2.new(cfg.Width, cfg.Height), UDim2.fromScale(0.5, 0.5)
+    local normalSize, startPos = Vector2.new(cfg.Width, cfg.Height), UDim2.new(0.5, hub.slot * 32, 0.5, hub.slot * 32)
     local saved = cfg.SaveWindow and savedWindow or nil
     if saved and type(saved.w) == "number" and type(saved.h) == "number" then
         normalSize = Vector2.new(math.max(cfg.MinWidth, saved.w), math.max(cfg.MinHeight, saved.h))
@@ -627,6 +679,7 @@ function CoolGUI.new(opts)
         Size = UDim2.fromOffset(startW, startH),
         Position = startPos, BackgroundTransparency = 1,
     }, ScreenGui)
+    hub.root = Root
     local rootScale = make("UIScale", { Scale = uiScale }, Root)
     local rootTween, rootGoal, scaleTween = nil, nil, nil
     local function endScaleTween()
@@ -958,6 +1011,9 @@ function CoolGUI.new(opts)
         Size = UDim2.fromOffset(290, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, ZIndex = 40,
     }, PopupLayer)
     make("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder, VerticalAlignment = Enum.VerticalAlignment.Bottom, HorizontalAlignment = Enum.HorizontalAlignment.Right }, ToastStack)
+    hub.toasts = ToastStack
+    ToastStack:GetPropertyChangedSignal("AbsoluteSize"):Connect(hubTools.stackToasts)
+    hubTools.stackToasts()
 
     local toastSeq, activeToasts, recentToasts = 0, {}, {}
     onThemeChange(function()
@@ -1069,7 +1125,7 @@ function CoolGUI.new(opts)
     end
 
     -- Floating draggable reopen pill
-    local FLOAT_HOME = UDim2.new(0, 18, 1, -54)
+    local FLOAT_HOME = UDim2.new(0, 18, 1, -54 - hub.slot * 42)
     local FloatBtn = make("TextButton", {
         Name = "FloatingToggle", AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 34),
         Position = FLOAT_HOME, BackgroundColor3 = THEME.ShellBg, BackgroundTransparency = 0.12,
@@ -1111,7 +1167,7 @@ function CoolGUI.new(opts)
         end
     end
     makeFloating(FloatBtn, function(moved)
-        if not moved then setVisible(true); return end
+        if not moved then setVisible(true); hubTools.bringToFront(); return end
         if not cfg.SaveWindow then return end
         savedFloatPos = { x = floating[FloatBtn].X, y = floating[FloatBtn].Y }
         writeMeta()
@@ -1351,6 +1407,18 @@ function CoolGUI.new(opts)
     -- re-used, so typing never builds new instances for rows it already has.
     local tabs, tabOf, activeTab = {}, {}, nil -- tabOf: what UI:addTab() returned -> its entry in `tabs`
     local allSearchItems, searchCount, searchPruneAt = {}, 0, 256
+    -- Row frame, or the table a control returned -> its row { obj, div, group, hidden, disabled, isBlock, onDisable }
+    local rowOf, rowTools = setmetatable({}, WEAK_KEYS), { made = 0, pruneAt = 256 }
+    function rowTools.add(row)
+        rowOf[row.obj] = row
+        rowTools.made += 1
+        if rowTools.made < rowTools.pruneAt then return end
+        rowTools.made = 0 -- a row points at its own key, so destroyed ones have to be taken out by hand
+        for key, r in pairs(rowOf) do
+            if r.obj.Parent == nil then rowOf[key] = nil elseif key == r.obj then rowTools.made += 1 end
+        end
+        rowTools.pruneAt = math.max(256, rowTools.made * 2)
+    end
     local selectTab, paintTabs = nil, noop -- forward-declared for result jumps and tab dimming
     local search = { query = "", hits = {}, rows = {}, shown = 0, focus = 1, tabHits = nil }
 
@@ -1471,7 +1539,8 @@ function CoolGUI.new(opts)
         local terms, ranked, tabHits, tabCount = {}, {}, {}, 0
         for tok in string.gmatch(q, "%S+") do table.insert(terms, tok) end
         for _, item in ipairs(allSearchItems) do
-            local ok = not (item.obj and item.obj.Parent == nil) -- skip controls a script has removed
+            local row = item.obj and rowOf[item.obj]
+            local ok = not (item.obj and item.obj.Parent == nil) and not (row and (row.hidden or not row.group.Visible)) -- skip removed and hidden controls
             local inTitle = true
             for _, tok in ipairs(terms) do
                 if not ok then break end
@@ -1684,8 +1753,8 @@ function CoolGUI.new(opts)
             paintPicker(c and true or false)
         end)
 
-        closeColorPicker = function()
-            if not owner then return end
+        closeColorPicker = function(row) -- row: only if it was opened from that row
+            if not owner or (row and not owner:IsDescendantOf(row)) then return end
             stopPick()
             owner, onChange = nil, nil
             ColorBackdrop.Visible, ColorPanel.Visible = false, false
@@ -1761,10 +1830,7 @@ function CoolGUI.new(opts)
         end
     end
 
-    local function pointerOver(obj)
-        local at, size = UserInputService:GetMouseLocation() - (GuiService:GetGuiInset()) - obj.AbsolutePosition, obj.AbsoluteSize
-        return at.X >= 0 and at.Y >= 0 and at.X <= size.X and at.Y <= size.Y
-    end
+    function hubTools.underPointer() return hubTools.top(UserInputService:GetMouseLocation() - (GuiService:GetGuiInset())) end
     local function focusSearch(chat) -- chat: the key is the chat's as well, which takes the focus a frame later
         closePopups()
         search.hotkey = true
@@ -1788,9 +1854,9 @@ function CoolGUI.new(opts)
         if inp.UserInputType ~= Enum.UserInputType.Keyboard then
             -- Clicking anywhere else calls off a pending keybind
             if capture and isPress(inp) then
-                local rel, size = Vector2.new(inp.Position.X, inp.Position.Y) - capture.button.AbsolutePosition, capture.button.AbsoluteSize
-                if rel.X < 0 or rel.Y < 0 or rel.X > size.X or rel.Y > size.Y then capture.finish(false) end
+                if not hubTools.isOver(capture.button, Vector2.new(inp.Position.X, inp.Position.Y)) then capture.finish(false) end
             end
+            if isPress(inp) and hubTools.top(Vector2.new(inp.Position.X, inp.Position.Y)) == hub then hubTools.bringToFront() end
             return
         end
         if capture then
@@ -1817,9 +1883,10 @@ function CoolGUI.new(opts)
         end
         if search.box and Root.Visible and not ModalCard.Visible then
             -- Roblox gives the "/" key to its chat (gp). It means this search box while the pointer is over the window.
-            local slash = key == Enum.KeyCode.Slash and (not gp or (pointerOver(Root) and not UserInputService:GetFocusedTextBox()))
+            local slash = key == Enum.KeyCode.Slash and (not gp or (hubTools.underPointer() == hub and not UserInputService:GetFocusedTextBox()))
             local ctrlK = key == Enum.KeyCode.K and not gp and (UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) or UserInputService:IsKeyDown(Enum.KeyCode.RightControl))
-            if slash or ctrlK then focusSearch(gp); return end
+            -- With several hubs open the key belongs to the one under the pointer, or else to the front one
+            if (slash or ctrlK) and (hubTools.underPointer() or hubTools.top()) == hub then focusSearch(gp); return end
         end
         if gp then return end
         if cfg.ToggleKey and key == cfg.ToggleKey then
@@ -1827,7 +1894,7 @@ function CoolGUI.new(opts)
             return
         end
         for _, entry in ipairs(table.clone(keybindListeners)) do -- a callback may add or remove keybinds
-            if entry.key == key and entry.callback then
+            if entry.key == key and entry.callback and not (entry.row and entry.row.disabled) then
                 entry.heldKey = key
                 safeCall("keybind:" .. keyName(entry.key), entry.callback, entry.key)
             end
@@ -1881,6 +1948,57 @@ function CoolGUI.new(opts)
             obj = spec.obj, page = spec.page or (tabObj and tabObj.page) or nil,
             expand = spec.expand,
         })
+    end
+    -- control: whatever the add... function returned (a table, a button, a label), or any instance inside the row
+    function rowTools.find(control)
+        if type(control) == "table" and typeof(control) ~= "Instance" then
+            if rowOf[control] then return rowOf[control] end
+            control = control[1] -- addButtonRow returns a list of buttons
+        end
+        if typeof(control) ~= "Instance" then return nil end
+        while control and not rowOf[control] do control = control.Parent end
+        return control and rowOf[control] or nil
+    end
+    function rowTools.letGo(row) -- a row that goes away or turns off must not stay in use
+        if drop and drop.btn:IsDescendantOf(row.obj) then closeDropdown() end
+        closeColorPicker(row.obj)
+        if capture and capture.button:IsDescendantOf(row.obj) then capture.finish(false) end
+        local box = UserInputService:GetFocusedTextBox()
+        if box and box:IsDescendantOf(row.obj) then box:ReleaseFocus() end
+        if row.onDisable then row.onDisable() end
+    end
+    function rowTools.setEnabled(row, on)
+        if not row or row.isBlock then return false end -- text and stat blocks have nothing to turn off
+        if row.disabled == not on then return true end
+        row.disabled = not on
+        if not on then rowTools.letGo(row) end
+        if not row.shield then -- dims the row and takes its clicks; made the first time it is needed
+            row.shield = make("TextButton", { Name = "DisabledShield", Size = UDim2.new(1, -8, 1, -4), Position = UDim2.fromOffset(4, 2), BackgroundColor3 = THEME.GroupBg, BackgroundTransparency = 0.4, BorderSizePixel = 0, Text = "", AutoButtonColor = false, Active = true, ZIndex = 10 }, row.obj)
+            addCorner(row.shield, RADIUS.md); bindSurface(row.shield, "BackgroundColor3", "GroupBg")
+        end
+        row.shield.Visible = not on
+        return true
+    end
+    function rowTools.setVisible(row, on)
+        if not row then return false end
+        if row.hidden == not on then return true end
+        row.hidden = not on
+        if not on then rowTools.letGo(row) end
+        row.refresh()
+        return true
+    end
+    function UI:setRowEnabled(control, on) return rowTools.setEnabled(rowTools.find(control), on and true or false) end
+    function UI:setRowVisible(control, on) return rowTools.setVisible(rowTools.find(control), on and true or false) end
+    -- Gives the table a control returns the same functions
+    local function withRow(inst, api)
+        local row = rowTools.find(inst)
+        rowOf[api] = row
+        api.setVisible = function(on) rowTools.setVisible(row, on and true or false) end
+        if not row.isBlock then
+            api.setEnabled = function(on) rowTools.setEnabled(row, on and true or false) end
+            api.isEnabled = function() return not row.disabled end
+        end
+        return api
     end
     function UI:bindSurface(obj, prop, token, alphaToken, dur) bindSurface(obj, prop, token, alphaToken, dur) end
     function UI:onThemeChange(fn, owner) onThemeChange(fn, owner) end
@@ -2324,14 +2442,20 @@ function CoolGUI.new(opts)
             local itemCount, headerChev = 0, nil
             local expanded, rowEntries = (defaultExpanded ~= false), {}
 
+            local function refreshRows() -- a line goes above every row shown except the first
+                local anyAbove = false
+                for _, e in ipairs(rowEntries) do
+                    local shown = expanded and not e.hidden
+                    e.obj.Visible = shown
+                    if e.div then e.div.Visible = shown and anyAbove end
+                    anyAbove = anyAbove or (shown and e.obj.Parent ~= nil)
+                end
+            end
             local function setExpanded(v)
                 if expanded == v then return end
                 expanded = v
                 if headerChev then tween(headerChev, { Rotation = v and CHEVRON_UP or CHEVRON_DOWN }, 0.15) end
-                for _, e in ipairs(rowEntries) do
-                    e.obj.Visible = v
-                    if e.div then e.div.Visible = v end
-                end
+                refreshRows()
             end
             local function expandGroup() setExpanded(true) end
 
@@ -2354,12 +2478,17 @@ function CoolGUI.new(opts)
                 if itemCount > 0 then
                     itemCount += 1
                     div = makeDivider(group, itemCount)
-                    div.Visible = expanded
+                    div.Visible = false
+                    for _, e in ipairs(rowEntries) do
+                        if expanded and not e.hidden then div.Visible = true; break end
+                    end
                 end
                 itemCount += 1
                 obj.LayoutOrder, obj.Visible = itemCount, expanded
                 obj.Parent = group
-                table.insert(rowEntries, { obj = obj, div = div })
+                local entry = { obj = obj, div = div, group = group, hidden = false, disabled = false, refresh = refreshRows }
+                table.insert(rowEntries, entry)
+                rowTools.add(entry)
                 if title and tostring(title) ~= "" then
                     pageApi:registerSearchItem({ group = headerTitle, title = title, desc = desc, obj = obj, expand = expandGroup, passive = passive })
                 end
@@ -2369,11 +2498,12 @@ function CoolGUI.new(opts)
                 local wrap = make("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 })
                 addPad(wrap, padY, 14, padY, 14)
                 placeRow(wrap, title, desc, true)
+                rowOf[wrap].isBlock = true
                 return wrap
             end
-            local function makeRow(title, desc, rightPad)
+            local function makeRow(title, desc, rightPad, minHeight)
                 if desc == "" then desc = nil end
-                local h = desc and (isTouchOnly and 58 or 54) or (isTouchOnly and 48 or 42)
+                local h = math.max(minHeight or 0, desc and (isTouchOnly and 58 or 54) or (isTouchOnly and 48 or 42))
                 local row = make("Frame", { Size = UDim2.new(1, 0, 0, h), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 })
                 local textCol = make("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(14, 0), Size = UDim2.new(1, -(rightPad + 22), 0, h), AutomaticSize = Enum.AutomaticSize.Y, ZIndex = 2 }, row)
                 addPad(textCol, 9, 0, 10, 0)
@@ -2388,6 +2518,18 @@ function CoolGUI.new(opts)
 
             local groupApi = { frame = group }
             function groupApi:setExpanded(v) setExpanded(v == true) end
+            function groupApi:setVisible(v)
+                if group.Visible and not v then for _, e in ipairs(rowEntries) do rowTools.letGo(e) end end
+                group.Visible = v and true or false
+            end
+
+            -- A row with an empty space on the right for the script's own parts
+            function groupApi:addRow(title, desc, width, height)
+                local w, h = width or 144, height or 30
+                local row = makeRow(title, desc, w + 20, h + 12)
+                local content = make("Frame", { Name = "Content", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(w, h), BackgroundTransparency = 1, ZIndex = 2 }, row)
+                return withRow(row, { row = row, content = content })
+            end
 
             function groupApi:addToggle(title, desc, defaultVal, onChanged, flag)
                 local row = makeRow(title, desc, 72)
@@ -2417,7 +2559,7 @@ function CoolGUI.new(opts)
                 hit.Activated:Connect(function() setAndApply(not state); if flag then scheduleAutoSave() end end)
 
                 registerFlag(flag, { kind = "toggle", default = initVal, get = function() return state end, apply = function(v) if type(v) == "boolean" then setAndApply(v) end end })
-                return { row = row, get = function() return state end, set = setVisual, setAndApply = setAndApply }
+                return withRow(row, { row = row, get = function() return state end, set = setVisual, setAndApply = setAndApply })
             end
 
             function groupApi:addButton(title, desc, btnText, onClick, style)
@@ -2469,14 +2611,14 @@ function CoolGUI.new(opts)
                         if idx then setIndex(idx, true) end
                     end,
                 })
-                return {
+                return withRow(btn, {
                     button = btn, get = function() return list[selectedIdx], selectedIdx end, set = function(idx) setIndex(idx, false) end,
                     setOptions = function(newOpts, newIdx)
                         list = newOpts or {}; selectedIdx = math.clamp(newIdx or 1, 1, math.max(1, #list))
                         btn.Text = labelAt(selectedIdx) or "Select..."
                         refreshDropdown(btn, list)
                     end,
-                }
+                })
             end
 
             function groupApi:addMultiDropdown(title, desc, options, defaultSelected, onChanged, flag)
@@ -2521,7 +2663,7 @@ function CoolGUI.new(opts)
                         changed()
                     end,
                 })
-                return { button = btn, get = getList }
+                return withRow(btn, { button = btn, get = getList })
             end
 
             function groupApi:addSlider(title, desc, minVal, maxVal, defaultVal, onChanged, sOpts)
@@ -2613,7 +2755,8 @@ function CoolGUI.new(opts)
                 end)
 
                 registerFlag(flag, { kind = "slider", default = initVal, get = function() return value end, apply = function(v) if type(v) == "number" then apply(v, true, true) end end })
-                return { get = function() return value end, set = function(v) apply(v, false, false) end }
+                rowOf[row].onDisable = function() if stopDrag then stopDrag(true) end end
+                return withRow(row, { get = function() return value end, set = function(v) apply(v, false, false) end })
             end
 
             function groupApi:addInput(title, desc, placeholder, defaultText, onSubmit, flag)
@@ -2621,7 +2764,7 @@ function CoolGUI.new(opts)
                 local box = makeInputBox(makeRow(title, desc, w + 20), { Size = UDim2.fromOffset(w, 30), Position = UDim2.new(1, -(w + 14), 0.5, -15), Text = initText, PlaceholderText = placeholder or "Type here...", TextTruncate = Enum.TextTruncate.AtEnd, ZIndex = 2 })
                 box.FocusLost:Connect(function(enter) if onSubmit then safeCall(title, onSubmit, box.Text, enter) end; if flag then scheduleAutoSave() end end)
                 registerFlag(flag, { kind = "input", default = initText, get = function() return box.Text end, apply = function(v) if type(v) == "string" then box.Text = v; if onSubmit then safeCall(title, onSubmit, v, false) end end end })
-                return { box = box, get = function() return box.Text end, set = function(t) box.Text = tostring(t or "") end }
+                return withRow(box, { box = box, get = function() return box.Text end, set = function(t) box.Text = tostring(t or "") end })
             end
 
             function groupApi:addKeybind(title, desc, defaultKey, onChanged, onPressed, flag, kOpts)
@@ -2684,7 +2827,14 @@ function CoolGUI.new(opts)
                         if onChanged then safeCall(title, onChanged, kc) end
                     end,
                 })
-                return { button = btn, get = function() return entry.key end, set = setKey }
+                entry.row = rowTools.find(btn)
+                entry.row.onDisable = function() -- lets go of a key that is being held, unless the row was only hidden
+                    if not entry.row.disabled or not entry.heldKey then return end
+                    local heldKey = entry.heldKey
+                    entry.heldKey = nil
+                    if entry.onRelease then safeCall("keybindRelease:" .. keyName(heldKey), entry.onRelease, heldKey) end
+                end
+                return withRow(btn, { button = btn, get = function() return entry.key end, set = setKey })
             end
 
             function groupApi:addColorPicker(title, desc, defaultColor, onChanged, flag)
@@ -2707,7 +2857,7 @@ function CoolGUI.new(opts)
                     get = function() return colorToHex(curCol) end,
                     apply = function(v) local c = hexToColor(v); if c then applyColor(c, true) end end,
                 })
-                return { button = btn, get = function() return curCol end, set = function(c) if typeof(c) == "Color3" then applyColor(c, false) end end }
+                return withRow(btn, { button = btn, get = function() return curCol end, set = function(c) if typeof(c) == "Color3" then applyColor(c, false) end end })
             end
 
             function groupApi:addNumberBox(title, desc, minVal, maxVal, defaultVal, onChanged, nOpts)
@@ -2733,7 +2883,7 @@ function CoolGUI.new(opts)
                 plusBtn.Activated:Connect(function() change(value + step) end)
                 box.FocusLost:Connect(function() change(tonumber(box.Text) or value) end)
                 registerFlag(flag, { kind = "number", default = initVal, get = function() return value end, apply = function(v) if type(v) == "number" then apply(v, true) end end })
-                return { get = function() return value end, set = function(v) apply(v, false) end, box = box }
+                return withRow(box, { get = function() return value end, set = function(v) apply(v, false) end, box = box })
             end
 
             function groupApi:addProgressBar(title, desc, defaultPct, pOpts)
@@ -2754,7 +2904,7 @@ function CoolGUI.new(opts)
                     end
                     valLbl.Text = label and tostring(label) or percentText()
                 end
-                return { set = set, get = function() return pct end, frame = row }
+                return withRow(row, { set = set, get = function() return pct end, frame = row })
             end
 
             function groupApi:addCopyRow(title, desc, valueOrFn, btnText)
@@ -2862,7 +3012,7 @@ function CoolGUI.new(opts)
                     l.Text = tostring(val)
                     if color then l.TextColor3 = color end
                 end
-                return { frame = wrap, set = set, setMany = function(map) for id, val in pairs(map) do set(id, val) end end }
+                return withRow(wrap, { frame = wrap, set = set, setMany = function(map) for id, val in pairs(map) do set(id, val) end end })
             end
 
             function groupApi:addLabel(text, color)
@@ -2978,7 +3128,7 @@ function CoolGUI.new(opts)
         return pageApi
     end
 
-    -- Teardown (Close button, UI:destroy(), re-running the script, another hub starting, or the ScreenGui being removed)
+    -- Teardown (Close button, UI:destroy(), starting the same hub again, or the ScreenGui being removed)
     teardownAll = function(alreadyDestroying)
         if isTornDown then return end
         flushAutoSave() -- keeps a change made in the last moment before closing
@@ -2989,10 +3139,10 @@ function CoolGUI.new(opts)
         releaseKeys()
         for _, fn in ipairs(unloadHooks) do safeCall("onUnload", fn) end
         for _, conn in ipairs(connections) do pcall(function() conn:Disconnect() end) end
-        if globalEnv._CoolGUI_Teardown == teardownAll then globalEnv._CoolGUI_Teardown = nil end
+        if hubs[cfg.GuiName] == hub then hubs[cfg.GuiName] = nil end
         if alreadyDestroying ~= true then ScreenGui:Destroy() end
+        pcall(hubTools.stackToasts)
     end
-    globalEnv._CoolGUI_Teardown = teardownAll
 
     return UI
 end

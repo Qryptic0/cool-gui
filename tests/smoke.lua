@@ -54,12 +54,16 @@ for _, theme in ipairs({ "void", "carbon", "midnight", "slate", "obsidian" }) do
     check("theme '" .. theme .. "' recolors all text", demo:getTheme() == theme and left == 0)
 end
 
--- 2. One of every control: starting a new hub unloads the old one first
+-- 2. One of every control, in a second hub
 local calls = {}
 local function log(name) return function(...) calls[name] = { ... } end end
 CoolGUI.Themes.ocean = { Accent = Color3.fromRGB(0, 160, 160) } -- a custom preset with only one color of its own
 local UI = CoolGUI.new({ title = "Test", configFolder = "Smoke", autoSave = true, theme = "ocean" })
-check("a new hub closes the old one", UI:isAlive() and not demo:isAlive())
+check("two hubs run side by side", UI:isAlive() and demo:isAlive() and UI.ScreenGui.DisplayOrder > demo.ScreenGui.DisplayOrder and UI.Root.Position ~= demo.Root.Position)
+local again = runExample()
+check("starting a hub again replaces only that hub", again:isAlive() and not demo:isAlive() and UI:isAlive())
+again:destroy()
+check("closing one hub leaves the other open", not again:isAlive() and UI:isAlive())
 check("a custom theme fills its gaps", UI:getTheme() == "ocean" and UI.Theme.GroupBg == CoolGUI.Themes.obsidian.GroupBg)
 
 local tab = UI:addTab("Main tab", UI:addCategory("Main"))
@@ -146,7 +150,91 @@ check("hide and reopen", wasHidden and UI.Root.Visible)
 UI:notify("Toast", "Click me", "info", math.huge, { actionText = "Do it", onAction = log("toast") }); click(UI, "Do it")
 check("toast action", calls.toast ~= nil)
 
--- 5. A script error is reported, not thrown; closing leaves nothing behind
+-- 5. Rows that are turned off or hidden, and custom rows
+tab:select()
+local rows = tab:addGroup("Rows", true)
+local function row(title) return find(UI, "TextLabel", title).Parent.Parent end
+local function dividers() local n = 0; for _, d in ipairs(rows.frame:GetChildren()) do if d.ClassName == "Frame" and d.Visible and d.Size == UDim2.new(1, 0, 0, 1) then n += 1 end end return n end
+local r1 = rows:addToggle("First", "", false, log("first"), "first")
+local r2 = rows:addDropdown("Second", "", { "Aa", "Bb" }, 1, nil, "second")
+local r3 = rows:addKeybind("Third", "", Enum.KeyCode.J, nil, log("held"), nil, { mode = "hold", onRelease = log("let go") })
+local custom = rows:addRow("Fourth", "Custom", 200, 60)
+local button = rows:addButton("Fifth", "", "Go")
+local note = rows:addLabel("Just text")
+r1.setEnabled(false)
+local shield = r1.row:FindFirstChild("DisabledShield")
+check("a disabled row is covered", shield.Visible and not r1.isEnabled() and shield.ZIndex > 3)
+UI:setFlag("first", true)
+check("a disabled row still takes values from code", r1.get() and calls.first[1] == true)
+r1.setEnabled(true)
+check("and comes back", not shield.Visible and r1.isEnabled())
+click(UI, "Aa"); local wasOpen = find(UI, "Frame", "DropdownPanel") ~= nil; r2.setEnabled(false)
+check("disabling closes the row's list", wasOpen and find(UI, "Frame", "DropdownPanel") == nil)
+local input = { UserInputType = Enum.UserInputType.Keyboard, KeyCode = Enum.KeyCode.J, Position = mouse }
+UserInput.InputBegan:Fire(input, false); r3.setEnabled(false)
+check("disabling lets go of a held key", calls.held ~= nil and calls["let go"] ~= nil)
+calls.held = nil; press("J"); r3.setEnabled(true)
+check("a disabled keybind does nothing", calls.held == nil)
+local before = dividers()
+r1.setVisible(false); r3.setVisible(false); press("J")
+check("hidden rows take their line along", before == 5 and dividers() == 3 and not r1.row.Visible)
+check("a hidden keybind still works", calls.held ~= nil)
+rows:setExpanded(false); rows:setExpanded(true)
+check("a hidden row stays hidden when its group opens", not r1.row.Visible and custom.row.Visible and dividers() == 3)
+local function results(text)
+    press("Slash"); typeInto(focusedBox, text); advance(0.3)
+    local none = find(UI, "TextLabel", "First") == nil
+    press("Escape"); advance(0.3)
+    return not none
+end
+local hiddenHit = results("first"); r1.setVisible(true)
+check("search skips hidden rows", not hiddenHit and results("first"))
+rows:setVisible(false)
+check("search skips hidden groups", not results("first") and not rows.frame.Visible)
+rows:setVisible(true)
+check("a custom row fits its content", custom.content.Size.X.Offset == 200 and custom.row.Size.Y.Offset >= 60 and custom.content.Parent == custom.row)
+custom.setEnabled(false)
+check("a custom row can be disabled", custom.row:FindFirstChild("DisabledShield").Visible)
+check("buttons and labels work too", UI:setRowEnabled(button, false) and UI:setRowVisible(note, false) and not UI:setRowEnabled(note, false)
+    and not UI:setRowEnabled({}, false) and not UI:setRowEnabled(nil, false) and not note.Parent.Visible)
+
+-- 6. Two hubs share the keys: the front window, or the one under the pointer, answers
+local second = CoolGUI.new({ title = "Second", guiName = "Second", configFolder = "Second", saveWindow = false })
+second:addTab("Tab"):addGroup("G"):addToggle("T")
+local function place(ui, x, y, w, h) rawget(ui.Root, "_state").props.AbsolutePosition = v2(x, y); rawget(ui.Root, "_state").props.AbsoluteSize = v2(w, h) end
+place(UI, 0, 0, 300, 300); place(second, 200, 200, 300, 300)
+local function searched() local box = focusedBox; press("Escape"); return box and (box:IsDescendantOf(UI.ScreenGui) and UI or box:IsDescendantOf(second.ScreenGui) and second) or nil end
+local function ctrlK() held[Enum.KeyCode.LeftControl] = true; press("K"); held[Enum.KeyCode.LeftControl] = nil end
+mouse = v2(900, 600); ctrlK(); local far = searched()
+mouse = v2(50, 50); ctrlK(); local onFirst = searched()
+mouse = v2(250, 250); ctrlK(); local overlap = searched()
+check("Ctrl+K opens one search, in the right window", far == second and onFirst == UI and overlap == second)
+local function clickAt(x, y) UserInput.InputBegan:Fire({ UserInputType = Enum.UserInputType.MouseButton1, KeyCode = Enum.KeyCode.Unknown, Position = v2(x, y) }, true) end
+clickAt(250, 250); local stays = second.ScreenGui.DisplayOrder > UI.ScreenGui.DisplayOrder
+clickAt(50, 50)
+check("clicking a window brings it to the front", stays and UI.ScreenGui.DisplayOrder > second.ScreenGui.DisplayOrder)
+second:destroy()
+
+-- 7. Taking over from a hub made with v3.7 or older, which had one shared slot
+local function oldHub(name)
+    local gui = Instance.new("ScreenGui"); gui.Name = name; gui.Parent = game:GetService("CoreGui")
+    local hub = { gui = gui, closed = false }
+    sharedEnv._CoolGUI_Teardown = function() hub.closed = true; gui:Destroy() end
+    return hub
+end
+local stranger = oldHub("SomeoneElse")
+local mineNew = CoolGUI.new({ guiName = "Mine" })
+check("an older hub with another name stays open", not stranger.closed and mineNew:isAlive())
+mineNew:destroy(); stranger.gui:Destroy()
+local sameName, newer = oldHub("Mine"), nil
+newer = CoolGUI.new({ guiName = "Mine" })
+check("an older hub with the same name is closed", sameName.closed and sharedEnv._CoolGUI_Teardown == nil); newer:destroy()
+local unnamed = oldHub("CoolGUI")
+newer = CoolGUI.new({ configFolder = "Folder" })
+check("so is one that never had a name", unnamed.closed and newer.ScreenGui.Name == "Folder"); newer:destroy()
+mouse = v2(0, 0)
+
+-- 8. A script error is reported, not thrown; closing leaves nothing behind
 tab:select(); g:addButton("Broken", "Desc", "Break", function() error("on purpose") end); click(UI, "Break")
 check("a broken callback is caught", #problems == 1 and string.find(problems[1], "on purpose", 1, true) ~= nil and table.remove(problems) ~= nil)
 UI:onUnload(log("unload"))

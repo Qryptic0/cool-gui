@@ -113,7 +113,7 @@ for name in string.gmatch([[Name Parent ClassName Size Position AnchorPoint Auto
 local GUI = { Frame = true, TextLabel = true, TextButton = true, TextBox = true, ScrollingFrame = true }
 local DEFAULTS = {
     Visible = true, Text = "", TextFits = true, TextColor3 = Color3.new(), PlaceholderColor3 = Color3.new(), BackgroundColor3 = Color3.new(),
-    Color = Color3.new(), Transparency = 0, BackgroundTransparency = 0, Scale = 1, Rotation = 0, CanvasPosition = v2(0, 0),
+    Color = Color3.new(), Transparency = 0, BackgroundTransparency = 0, Scale = 1, Rotation = 0, DisplayOrder = 0, CanvasPosition = v2(0, 0),
     Position = UDim2.new(), Size = UDim2.new(), AbsolutePosition = v2(0, 0), AbsoluteSize = v2(100, 20),
 }
 

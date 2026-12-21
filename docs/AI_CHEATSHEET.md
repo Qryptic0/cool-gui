@@ -1,9 +1,9 @@
-# Cool GUI v3.7 — AI Cheatsheet (Read This Only)
+# Cool GUI v3.8 — AI Cheatsheet (Read This Only)
 
 Load:
 ```lua
-local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/refs/tags/v3.7/library.lua"))()
-local UI = CoolGUI.new({ title="Name", subtitle="Hub", version="v1.0", glyph="N", theme="obsidian", configFolder="GameName", perPlace=false, autoSave=false, toggleKey=Enum.KeyCode.RightShift }) -- toggleKey=false: no hotkey
+local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/refs/tags/v3.8/library.lua"))()
+local UI = CoolGUI.new({ title="Name", subtitle="Hub", version="v1.0", glyph="N", theme="obsidian", configFolder="GameName", perPlace=false, autoSave=false, toggleKey=Enum.KeyCode.RightShift }) -- toggleKey=false: no hotkey; configFolder (or guiName) must be unique per script: a hub with the same name gets replaced, others stay open
 ```
 Themes: `obsidian | void | carbon | midnight | slate`
 Styles/kinds: `default | accent | success | warning | danger` (toasts use `info` instead of `accent`)
@@ -33,6 +33,8 @@ Controls (optional last `flag` string enables Save/Load/Reset/AutoSave; `set` ne
 - `g:addStatGrid({ { id, label, value, color? } }, cols)` -> `{ set(id,val,col?), setMany(map), frame }`
 - `g:addCopyRow(title, desc, strOrFn, btnText)`
 - `g:addBanner(text, kind)` / `g:addLabel(text, color)`
+- `g:addRow(title, desc, width=144, height=30)` -> `{ content, row }` *(custom row: parent your own parts to `content`)*
+- Grey out / hide: `ctl.setEnabled(b)`, `ctl.setVisible(b)`, `ctl.isEnabled()` on every returned table; for buttons and labels `UI:setRowEnabled(btn, b)` / `UI:setRowVisible(btn, b)`; whole card `g:setVisible(b)`
 
 UI helpers:
 - Lifecycle: `UI:loop(sec, fn(dt))` (auto-stops; return `false` to stop), `UI:track(conn)`, `UI:onUnload(fn)`, `UI:isAlive()`, `UI:safeCall(label, fn, ...)`, `UI.Capabilities`, `UI.MountTarget`
@@ -41,7 +43,7 @@ UI helpers:
 - Custom frames: parent to `g.frame`; colors from `UI.Theme` (`GroupBg`, `PillBg`, `TextPrimary`, `TextSecondary`, `Accent`...); `UI:bindSurface(obj, prop, "GroupBg")` follows theme switches (text does by itself); `UI:makePillButton(parent, size, pos, text, style, fn)`; `tab:registerSearchItem({ title, desc, group, obj })`
 - Config: `UI:getFlag(f)`, `UI:getFlags()`, `UI:setFlag(f,v)`, `UI:registerFlag(f,get,set,def)`, `UI:saveConfig(n)`, `UI:loadConfig(n)`, `UI:exportConfig()`, `UI:importConfig(json)`, `UI:applyAutoLoad()` *(call last!)*
 
-Optional add-ons (separate `loadstring` URLs under `.../refs/tags/v3.7/addons/`):
+Optional add-ons (separate `loadstring` URLs under `.../refs/tags/v3.8/addons/`):
 - `webhook.lua`: `Webhook.new(url, { minInterval=5 }):send(title, desc, fields, { kind, waitForId })` / `:edit(msgId, ...)`
 - `serverhop.lua`: `ServerHop.hop({ maxPlayers=4, sort="smallest", autoExecUrl=url })` / `ServerHop.rejoin({ autoExecUrl=url })`
 - `anti_afk.lua`: `AntiAFK.enable(UI)`

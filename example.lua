@@ -1,4 +1,4 @@
--- Cool GUI Example (v3.7) — ultra-compact starter using addSettingsPreset().
+-- Cool GUI Example (v3.8) — ultra-compact starter using addSettingsPreset().
 -- Copy this file as the base for any new Roblox script.
 
 local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/main/library.lua?t=" .. os.time()))()
@@ -49,9 +49,10 @@ controls:addColorPicker("Highlight Color", "HSV & hex picker.", Color3.fromRGB(5
 end, "highlightColor")
 
 local inputs = tabMain:addGroup("Selections & Input", true)
-inputs:addDropdown("Mode", "Single-select dropdown.", { "Option A", "Option B", "Option C" }, 1, function(choice)
+local mode = inputs:addDropdown("Mode", "Single-select dropdown.", { "Option A", "Option B", "Option C" }, 1, function(choice)
     stats.set("mode", choice); UI:setStatus("Mode: " .. choice)
 end, "mode")
+inputs:addToggle("Lock Mode", "Greys out the row above.", false, function(on) mode.setEnabled(not on) end, "lockMode")
 inputs:addMultiDropdown("Targets", "Multi-select dropdown.", { "One", "Two", "Three" }, { One = true }, function(list)
     UI:setStatus("Targets: " .. tostring(#list))
 end, "targets")

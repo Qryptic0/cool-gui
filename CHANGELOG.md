@@ -2,6 +2,21 @@
 
 All notable changes to **Cool GUI** are documented here.
 
+## v3.8 (Hubs Side by Side, Disabled & Hidden Rows, Custom Rows)
+Scripts written for v3.7 keep working as they are: no function was renamed or removed.
+
+**Fixed**
+- Starting one Cool GUI hub no longer closes every other one. Only a hub with the same `guiName` is replaced. Without a `guiName`, the `configFolder` is the name, so two scripts that set neither still replace each other.
+- Open hubs stay out of each other's way: a click brings a window to the front, `Ctrl+K` and `/` search the window under the pointer (or the front one), and new windows, reopen pills, and toasts don't cover each other.
+
+**Added**
+- `setEnabled(bool)`, `isEnabled()`, and `setVisible(bool)` on the controls, plus `UI:setRowEnabled(control, bool)` and `UI:setRowVisible(control, bool)` for buttons and labels, and `group:setVisible(bool)`. Hidden rows leave the search results too.
+- `group:addRow(title, desc?, width?, height?)`: the usual title and description, with an empty frame on the right for your own parts.
+
+**Changed**
+- `ScreenGui.Name` follows `configFolder` when a script sets no `guiName` (it was always `"CoolGUI"`).
+- `getgenv()._CoolGUI_Teardown`, an undocumented internal, is gone. Use `UI:destroy()`.
+
 ## v3.7 (Full Audit: Fixes, Speed & Polish)
 Scripts written for v3.6.1 keep working as they are: no function was renamed or removed.
 

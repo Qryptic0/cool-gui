@@ -1,4 +1,4 @@
-# Cool GUI — API Reference (`v3.7`)
+# Cool GUI — API Reference (`v3.8`)
 
 Quick reference for `library.lua` and optional `addons/`. *(AI agents: read the shorter [`AI_CHEATSHEET.md`](AI_CHEATSHEET.md) instead to save tokens!)*
 
@@ -8,15 +8,15 @@ Quick reference for `library.lua` and optional `addons/`. *(AI agents: read the 
 -- Latest main (cache-busted)
 local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/main/library.lua?t=" .. os.time()))()
 
--- Pinned v3.7 release (never breaks when main updates)
-local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/refs/tags/v3.7/library.lua"))()
+-- Pinned v3.8 release (never breaks when main updates)
+local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/refs/tags/v3.8/library.lua"))()
 ```
 
 ---
 
 ## `CoolGUI` Module
 
-- `CoolGUI.Version` — Library version, e.g. `"v3.7"`.
+- `CoolGUI.Version` — Library version, e.g. `"v3.8"`.
 - `CoolGUI.Themes` — Table of the 5 dark theme presets.
 - `CoolGUI.ThemeNames` — `{ "obsidian", "void", "carbon", "midnight", "slate" }`, in the order the Settings dropdown shows them.
 - `CoolGUI.new(opts?) -> UI`
@@ -36,8 +36,8 @@ table.insert(CoolGUI.ThemeNames, "ocean") -- also list it in the Settings tab
 | `subtitle` | `string` | `"Template"` | Header subtitle prefix |
 | `version` | `string` | Library version | Version badge in header |
 | `glyph` | `string` | `"C"` | Left-side brand glyph character |
-| `guiName` | `string` | `"CoolGUI"` | `ScreenGui.Name` |
-| `configFolder` | `string` | `guiName` | Folder name for JSON configs & `_meta.json` |
+| `guiName` | `string` | `configFolder`, else `"CoolGUI"` | `ScreenGui.Name`, and the hub's identity: starting a hub closes the one with the same name, and hubs with other names stay open beside it |
+| `configFolder` | `string` | `guiName`, else `"CoolGUI"` | Folder name for JSON configs & `_meta.json` |
 | `configVersion` | `number` | `1` | Schema version stored as `_version` |
 | `perPlace` | `boolean` | `false` | Appends `/<game.PlaceId>` to `configFolder` |
 | `autoSave` | `boolean` | `false` | Debounced `1.5s` save on flagged control changes |
@@ -60,7 +60,7 @@ table.insert(CoolGUI.ThemeNames, "ocean") -- also list it in the Settings tab
 ## `UI` Methods & Properties
 
 ### Properties
-- `UI.Version` — Library version, e.g. `"v3.7"`
+- `UI.Version` — Library version, e.g. `"v3.8"`
 - `UI.ScreenGui` — Mounted `ScreenGui` instance
 - `UI.Root` — The window's outer `Frame`
 - `UI.Theme` — Live color table (see [Theme Colors](#theme-colors)); updated in place by `setTheme`
@@ -135,6 +135,7 @@ All flagged controls accept an optional `flag` string to auto-enroll in Save / L
 | Method | Returns |
 | --- | --- |
 | `group:setExpanded(bool)` | — |
+| `group:setVisible(bool)` | — *(hides or shows the whole card)* |
 | `group:addToggle(title, desc?, default, onChanged?, flag?)` | `{ row, get(), set(v), setAndApply(v) }` |
 | `group:addButton(title, desc?, btnText, onClick?, style?)` | `TextButton, UIStroke, setStyle(s)` |
 | `group:addButtonRow(title, desc?, buttons)` | `{ TextButton... }` — each spec: `{ text, style?, width?, callback?, onCreated? }` |
@@ -151,6 +152,26 @@ All flagged controls accept an optional `flag` string to auto-enroll in Save / L
 | `group:addCopyRow(title, desc?, valueOrFn, btnText?)` | `TextButton` |
 | `group:addBanner(text, kind?)` | `TextLabel` — `kind`: `"info"` \| `"success"` \| `"warning"` \| `"danger"` |
 | `group:addLabel(text, color?)` | `TextLabel` |
+| `group:addRow(title, desc?, width?, height?)` | `{ row, content }` — a row with an empty `content` frame on the right (`144` × `30` by default) for your own parts; the row grows with `height` |
+
+### Turning Rows Off or Hiding Them
+
+Every control that returns a table also has `setEnabled(bool)`, `isEnabled()`, and `setVisible(bool)` (`addStatGrid` has only `setVisible`). For controls that return a button or label, use the `UI` functions. They accept anything an `add...` function returned.
+
+```lua
+local health = g:addSlider("Escape Health", "Leaves the fight below this.", 0, 100, 30, nil, { suffix = "%" })
+health.setEnabled(false)
+g:addToggle("Auto Farm", nil, false, function(on) health.setEnabled(on) end)
+
+local btn = g:addButton("Teleport", nil, "Go", teleport)
+UI:setRowEnabled(btn, false)
+UI:setRowVisible(btn, false)
+```
+
+- `UI:setRowEnabled(control, bool) -> boolean` / `UI:setRowVisible(control, bool) -> boolean` — `false` if there is no such row, or if it has nothing to turn off (labels, banners, stat grids)
+- A disabled row is dimmed and ignores clicks and its key. Code, `UI:setFlag`, and configs can still change its value.
+- A hidden row also leaves the search results, but a hidden keybind keeps working.
+- For `addButtonRow`, the whole row is turned off or hidden, not one button.
 
 ---
 
