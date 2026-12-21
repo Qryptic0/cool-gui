@@ -1,4 +1,4 @@
-name: Luau Syntax Check
+name: Luau Checks
 
 on:
   push:
@@ -11,17 +11,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install Luau compiler
+      - name: Install Luau
         run: |
           curl -fsSL https://github.com/luau-lang/luau/releases/latest/download/luau-ubuntu.zip -o /tmp/luau.zip
           unzip -q /tmp/luau.zip -d /tmp/luau
-          chmod +x /tmp/luau/luau-compile
+          chmod +x /tmp/luau/luau /tmp/luau/luau-compile
 
-      - name: Compile-check all Lua files (core + addons)
+      - name: Compile-check all Lua files (core + addons + tests)
         run: |
           set -e
-          for f in *.lua addons/*.lua; do
+          for f in *.lua addons/*.lua tests/*.lua; do
             echo "Checking $f"
             /tmp/luau/luau-compile --binary "$f" > /dev/null
           done
           echo "All Lua files parsed cleanly with Luau!"
+
+      - name: Run the smoke test (example, every control, configs, themes, window)
+        run: bash tests/run.sh /tmp/luau/luau
+
+      - name: Check that the docs match the library
+        run: bash tests/check_docs.sh

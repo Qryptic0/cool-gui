@@ -1,4 +1,4 @@
-# Cool GUI — API Reference (`v3.1`)
+# Cool GUI — API Reference (`v3.7`)
 
 Quick reference for `library.lua` and optional `addons/`. *(AI agents: read the shorter [`AI_CHEATSHEET.md`](AI_CHEATSHEET.md) instead to save tokens!)*
 
@@ -8,17 +8,25 @@ Quick reference for `library.lua` and optional `addons/`. *(AI agents: read the 
 -- Latest main (cache-busted)
 local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/main/library.lua?t=" .. os.time()))()
 
--- Pinned v3.1 release (never breaks when main updates)
-local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/refs/tags/v3.1/library.lua"))()
+-- Pinned v3.7 release (never breaks when main updates)
+local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/refs/tags/v3.7/library.lua"))()
 ```
 
 ---
 
 ## `CoolGUI` Module
 
+- `CoolGUI.Version` — Library version, e.g. `"v3.7"`.
 - `CoolGUI.Themes` — Table of the 5 dark theme presets.
-- `CoolGUI.ThemeNames` — `{ "obsidian", "void", "carbon", "midnight", "slate" }`.
+- `CoolGUI.ThemeNames` — `{ "obsidian", "void", "carbon", "midnight", "slate" }`, in the order the Settings dropdown shows them.
 - `CoolGUI.new(opts?) -> UI`
+
+**Your own theme:** add a preset before `CoolGUI.new`. Any color you leave out comes from `obsidian` (see [Theme Colors](#theme-colors)).
+
+```lua
+CoolGUI.Themes.ocean = { GroupBg = Color3.fromRGB(18, 32, 40), Accent = Color3.fromRGB(0, 170, 170) }
+table.insert(CoolGUI.ThemeNames, "ocean") -- also list it in the Settings tab
+```
 
 ### `CoolGUI.new(opts)` Options
 
@@ -26,7 +34,7 @@ local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qrypt
 | --- | --- | --- | --- |
 | `title` | `string` | `"Cool GUI"` | Header title & floating pill text |
 | `subtitle` | `string` | `"Template"` | Header subtitle prefix |
-| `version` | `string` | `"v3.0"` | Version badge in header |
+| `version` | `string` | Library version | Version badge in header |
 | `glyph` | `string` | `"C"` | Left-side brand glyph character |
 | `guiName` | `string` | `"CoolGUI"` | `ScreenGui.Name` |
 | `configFolder` | `string` | `guiName` | Folder name for JSON configs & `_meta.json` |
@@ -36,23 +44,26 @@ local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qrypt
 | `onMigrate` | `function(data, oldVer) -> table` | `nil` | Runs on config load when `_version ~= configVersion` |
 | `theme` | `string` | `"obsidian"` | `obsidian` \| `void` \| `carbon` \| `midnight` \| `slate` |
 | `scale` | `number` | `1` | Global `UIScale` (`0.75`–`1.35`) |
-| `toggleKey` | `Enum.KeyCode?` | `RightShift` | Show/hide hotkey (`nil` disables hotkey) |
-| `width`, `height` | `number` | `684`, `512` | Initial window size (clamped to viewport) |
+| `toggleKey` | `Enum.KeyCode` \| `false` | `RightShift` | Show/hide hotkey (`false` = no hotkey) |
+| `width`, `height` | `number` | `684`, `512` | Initial window size (shrinks to fit a small screen, grows back on a bigger one) |
 | `minWidth`, `minHeight` | `number` | `540`, `360` | Minimum resize size |
 | `status` | `string` | `"Ready"` | Initial sidebar footer pill text |
 | `mount` | `string` | `"auto"` | `"auto"` (`gethui` → `CoreGui` → `PlayerGui`), `"gethui"`, `"coregui"`, or `"playergui"` |
-| `search` | `boolean` | `true` | Built-in search bar at top of content area |
+| `search` | `boolean` | `true` | Search bar in the header covering every tab. `Ctrl+K` opens it, and so does `/` while the pointer is over the window (elsewhere `/` opens the chat) |
 | `floatingToggle` | `boolean` | `true` | Draggable reopen pill while hidden |
 | `saveWindow` | `boolean` | `true` | Persists window rect, pill pos, scale & theme in `_meta.json` |
 | `notifyErrors` | `boolean` | `true` | Shows rate-limited danger toasts when callbacks throw |
+| `debug` | `boolean` | `false` | Adds a full traceback to the console warning when a callback throws |
 
 ---
 
 ## `UI` Methods & Properties
 
 ### Properties
+- `UI.Version` — Library version, e.g. `"v3.7"`
 - `UI.ScreenGui` — Mounted `ScreenGui` instance
-- `UI.Theme` — Live color token table (mutated in-place on `setTheme`)
+- `UI.Root` — The window's outer `Frame`
+- `UI.Theme` — Live color table (see [Theme Colors](#theme-colors)); updated in place by `setTheme`
 - `UI.MountTarget` — `"gethui"`, `"CoreGui"`, `"PlayerGui"`, or `"Fallback"`
 - `UI.Capabilities` — `{ files, writefile, readfile, listfiles, delfile, clipboard, http, gethui, protect, touch }`
 
@@ -65,15 +76,15 @@ local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qrypt
 
 ### Window, Modals & Feedback
 - `UI:setVisible(show)` / `UI:toggle()`
-- `UI:setTheme(name) -> boolean` / `UI:getTheme() -> string`
+- `UI:setTheme(name) -> boolean` / `UI:getTheme() -> string` — returns `false` and changes nothing if the theme doesn't exist
 - `UI:setScale(scale) -> number` / `UI:getScale() -> number`
-- `UI:setToggleKey(keyCode)` / `UI:getToggleKey() -> keyCode?`
+- `UI:setToggleKey(keyCode | false)` / `UI:getToggleKey() -> keyCode?`
 - `UI:setStatus(text, tone?)` — `tone`: `"default"` \| `"success"` \| `"warning"` \| `"danger"`
-- `UI:resetWindow()` — Re-centers window and resets floating pill position
-- `UI:notify(title, message?, kind?, duration?, opts?)` — `kind`: `"info"` \| `"success"` \| `"warning"` \| `"danger"`; `opts`: `{ actionText, onAction }`
-- `UI:confirm(title, message, onConfirm, opts?)` — `opts`: `{ confirmText, cancelText, style }`
+- `UI:resetWindow()` — Back to the starting size, centered, and resets the floating pill position
+- `UI:notify(title, message?, kind?, duration?, opts?)` — `kind`: `"info"` \| `"success"` \| `"warning"` \| `"danger"`; `duration`: seconds, `3.5` by default, `math.huge` stays until clicked; `opts`: `{ actionText, onAction }`
+- `UI:confirm(title, message, onConfirm, opts?)` — `opts`: `{ confirmText, cancelText, style }` *(one dialog at a time: a new one replaces the open one)*
 - `UI:prompt(title, placeholder, onSubmit, opts?)` — `opts`: `{ message, defaultText, confirmText, cancelText, style }`
-- `UI:createMiniHud(items, opts?) -> { frame, set(id, val, color?), setMany(map), setVisible(bool) }`
+- `UI:createMiniHud(items, opts?) -> { frame, set(id, val, color?), setMany(map), setVisible(bool) }` — `items`: `{ { id, label, value?, color? }, ... }`; `opts`: `{ position = UDim2, visible = true }`; drag it anywhere
 - `UI:destroy()`
 
 ### Config v2
@@ -96,19 +107,22 @@ local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qrypt
 ## Navigation & Groups
 
 - `local cat = UI:addCategory(title)`
+  - `cat.setExpanded(bool)`
 - `local tab = UI:addTab(name, cat?)`
   - `tab:select()`
-  - `tab:setBadge(text, style?)` — `style`: `"default"` \| `"accent"` \| `"success"` \| `"warning"` \| `"danger"` (`""` hides)
+  - `tab:setBadge(text, style?)` — `style`: `"default"` \| `"accent"` \| `"success"` \| `"warning"` \| `"danger"` (`""` as text hides it)
   - `tab:addGroup(title?, defaultExpanded?) -> group`
   - `tab:addConfigGroup(title?, defaultExpanded?) -> group` *(drop-in Profile / Save / Load / Two-click Del / Confirmed Reset / Export / Import / Auto-Load card)*
   - `tab:addSettingsPreset(opts?) -> { interfaceGroup, configGroup, themeDropdown, scaleSlider, toggleKeybind }` — `opts`: `{ title?, configTitle?, toastPreview?, configs?, onTheme? }`
+  - `tab:registerSearchItem(spec)` — same as `UI:registerSearchItem`, with this tab filled in
+  - `tab.frame` / `group.frame` — the real instances, for adding your own next to the built-in rows
 
 ---
 
 ## Optional Add-ons (`addons/`)
 
 Loaded separately so `library.lua` stays lean:
-- **`addons/webhook.lua`** — `Webhook.new(url, { minInterval, username }):send(title, desc, fields, { kind, waitForId, footer })` / `:edit(msgId, ...)` / `:setUrl(url)`
+- **`addons/webhook.lua`** — `Webhook.new(url, { minInterval, username }):send(title, desc, fields, { kind, waitForId, footer }) -> ok, idOrErr` / `:edit(msgId, ...)` / `:setUrl(url)` *(a `?thread_id=` in the URL is kept; after a rate limit both return `false, "Rate limited."` until Discord allows the next message, at most a minute)*
 - **`addons/serverhop.lua`** — `ServerHop.hop({ maxPlayers, sort, excludeCurrent, placeId, autoExecUrl })` / `ServerHop.rejoin({ autoExecUrl })`
 - **`addons/anti_afk.lua`** — `AntiAFK.enable(UI)` (auto-tracks via `UI:track`)
 
@@ -116,7 +130,7 @@ Loaded separately so `library.lua` stays lean:
 
 ## Group Controls
 
-All flagged controls accept an optional `flag` string to auto-enroll in Save / Load / Reset / Auto-Save.
+All flagged controls accept an optional `flag` string to auto-enroll in Save / Load / Reset / Auto-Save. `set(...)` only updates the control; `UI:setFlag(flag, v)` also runs the callback.
 
 | Method | Returns |
 | --- | --- |
@@ -126,14 +140,42 @@ All flagged controls accept an optional `flag` string to auto-enroll in Save / L
 | `group:addButtonRow(title, desc?, buttons)` | `{ TextButton... }` — each spec: `{ text, style?, width?, callback?, onCreated? }` |
 | `group:addDropdown(title, desc?, options, defaultIdx?, onChanged?, flag?)` | `{ button, get(), set(idx), setOptions(list, idx?) }` *(8+ items auto-filter + `↑`/`↓`/`Enter`)* |
 | `group:addMultiDropdown(title, desc?, options, defaultSel?, onChanged?, flag?)` | `{ button, get() }` |
-| `group:addSlider(title, desc?, min, max, default, onChanged?, opts?)` | `{ get(), set(v) }` — `opts`: `{ step, suffix, flag }` *(double-click to type, right-click to reset)* |
-| `group:addNumberBox(title, desc?, min, max, default, onChanged?, opts?)` | `{ get(), set(v), box }` — `opts`: `{ step, flag }` |
+| `group:addSlider(title, desc?, min, max, default, onChanged?, opts?)` | `{ get(), set(v) }` — `opts`: `{ step, suffix, flag, onRelease }` *(double-click to type, right-click to reset; `onRelease(v)` runs once when the drag ends)* |
+| `group:addNumberBox(title, desc?, min?, max?, default, onChanged?, opts?)` | `{ get(), set(v), box }` — `opts`: `{ step, flag }`; `min` / `max` can be `nil` |
 | `group:addColorPicker(title, desc?, defaultColor3, onChanged?, flag?)` | `{ button, get(), set(color3) }` *(saves `#RRGGBB`)* |
 | `group:addInput(title, desc?, placeholder?, defaultText?, onSubmit?, flag?)` | `{ box, get(), set(text) }` |
-| `group:addKeybind(title, desc?, defaultKeyCode?, onChanged?, onPressed?, flag?, opts?)` | `{ button, get(), set(kc) }` — `opts`: `{ mode = "hold", onRelease = fn }` |
-| `group:addPlayerDropdown(title, desc?, opts?, onChanged?, flag?)` | same as `addDropdown` — `opts`: `{ excludeSelf, includeNone, displayFormat }` |
+| `group:addKeybind(title, desc?, defaultKeyCode?, onChanged?, onPressed?, flag?, opts?)` | `{ button, get(), set(kc) }` — `opts`: `{ mode = "hold", onRelease = fn, isToggleKey }` *(set `isToggleKey = true` on a row that changes `UI:setToggleKey`, so it doesn't warn about itself)* |
+| `group:addPlayerDropdown(title, desc?, opts?, onChanged?, flag?)` | same as `addDropdown` — `opts`: `{ excludeSelf, includeNone, displayFormat }`, `displayFormat`: `"both"` \| `"name"` \| `"display"`; `onChanged(player?, option, idx)` also runs when the chosen player leaves |
 | `group:addProgressBar(title, desc?, defaultPct?, opts?)` | `{ set(pct, label?), get(), frame }` — `opts`: `{ normalized, color }` |
 | `group:addStatGrid(items, cols?)` | `{ frame, set(id, val, color?), setMany(map) }` — `cols`: `1`–`3` |
 | `group:addCopyRow(title, desc?, valueOrFn, btnText?)` | `TextButton` |
 | `group:addBanner(text, kind?)` | `TextLabel` — `kind`: `"info"` \| `"success"` \| `"warning"` \| `"danger"` |
 | `group:addLabel(text, color?)` | `TextLabel` |
+
+---
+
+## Building Your Own Parts
+
+For hubs that add custom frames but want them to look, search, and re-theme like the rest.
+
+| Method | What it does |
+| --- | --- |
+| `UI:registerSearchItem(spec)` | Makes your own row findable in the header search. `spec`: `{ title, desc?, group?, obj?, tab?, tabName?, page?, expand?, passive? }`. Picking the result opens `tab` (from `UI:addTab`), calls `expand()`, and scrolls to `obj`; `passive = true` ranks it below real controls |
+| `UI:openDropdown(anchorBtn, options, isSelected(i, opt), onSelect(i, opt), minWidth?, multi?)` | Opens the shared dropdown list under a button (calling it again for the same button closes it) |
+| `UI:closeDropdown()` | Closes it |
+| `UI:makePillButton(parent, size, pos, text, style?, onClick?) -> button, stroke, setStyle(s)` | Same button the rows use |
+| `UI:makeDropdownPill(parent, size, pos, text, onClick?) -> button` | Same, with the `⌃⌄` arrows |
+| `UI:bindSurface(obj, prop, colorName, alphaName?, fadeTime?)` | Keeps a color on the current theme, e.g. `UI:bindSurface(frame, "BackgroundColor3", "GroupBg")` |
+| `UI:onThemeChange(fn, owner?)` | Runs `fn()` after every theme switch; forgotten once the `owner` instance is destroyed |
+| `UI:addStroke(obj, color?, thickness?, transparency?) -> UIStroke` | `color`: `"Border"` or `"BorderSoft"` follows the theme, a `Color3` stays fixed |
+| `UI:addCorner(obj, radius?) -> UICorner` | — |
+| `UI:addPad(obj, top?, right?, bottom?, left?) -> UIPadding` | — |
+| `UI:tween(obj, props, seconds?) -> Tween` | The library's standard easing |
+
+Text needs no binding: any label using `UI.Theme.TextPrimary`, `TextSecondary`, or `TextMuted` is recolored for you, and other colors are left alone.
+
+### Theme Colors
+
+`ShellBg` `PanelBg` `GroupBg` `RowHover` `PillBg` `InputBg` `ScrollBar` · `Border` `BorderSoft` `Divider` · `TextPrimary` `TextSecondary` `TextMuted` · `ToggleOn` `ToggleOff` `KnobColor` · `Accent` `AccentFill` `AccentBorder` · `SuccessTintBg` `SuccessTintBorder` `SuccessText` · `WarningTintBg` `WarningTintBorder` `WarningText` · `Danger` `DangerTintBg` `DangerTintBorder` `DangerText`
+
+Transparency: `ShellAlpha` `BorderAlpha` `BorderSoftAlpha` `DividerAlpha`

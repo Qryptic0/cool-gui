@@ -30,7 +30,7 @@ function Webhook.new(webhookUrl, opts)
     opts = opts or {}
     local url = tostring(webhookUrl or ""):gsub("^%s+", ""):gsub("%s+$", "")
     local minInterval = math.max(1, tonumber(opts.minInterval) or 5)
-    local lastSent = 0
+    local lastSent, blockedUntil = 0, 0
     local api = {}
 
     local function buildBody(title, description, fields, eOpts)
@@ -50,10 +50,17 @@ function Webhook.new(webhookUrl, opts)
         })
     end
 
+    local function decode(raw)
+        if type(raw) ~= "string" or raw == "" then return {} end
+        local ok, data = pcall(function() return HttpService:JSONDecode(raw) end)
+        return ok and type(data) == "table" and data or {}
+    end
+
     local function sendRaw(method, targetUrl, body)
         local req = getRequestFn()
         if not req then return false, "Executor does not support HTTP requests." end
         if url == "" then return false, "Webhook URL is empty." end
+        if tick() < blockedUntil then return false, "Rate limited." end
         local ok, res = pcall(req, {
             Url = targetUrl,
             Method = method,
@@ -62,13 +69,13 @@ function Webhook.new(webhookUrl, opts)
         })
         if not ok or type(res) ~= "table" then return false, tostring(res) end
         local code = tonumber(res.StatusCode or res.Status) or 0
-        if code < 200 or code >= 300 then return false, "HTTP " .. tostring(code) end
-        local msgId = nil
-        if type(res.Body) == "string" and res.Body ~= "" then
-            local okD, data = pcall(function() return HttpService:JSONDecode(res.Body) end)
-            if okD and type(data) == "table" and data.id then msgId = tostring(data.id) end
+        local data = decode(res.Body)
+        if code == 429 then -- Discord says how long to wait before trying again
+            blockedUntil = tick() + math.clamp(tonumber(data.retry_after) or minInterval, 1, 60)
+            return false, "Rate limited."
         end
-        return true, msgId
+        if code < 200 or code >= 300 then return false, "HTTP " .. tostring(code) end
+        return true, data.id and tostring(data.id) or nil
     end
 
     function api:send(title, description, fields, eOpts)
@@ -84,8 +91,8 @@ function Webhook.new(webhookUrl, opts)
 
     function api:edit(messageId, title, description, fields, eOpts)
         if not messageId or messageId == "" then return false, "Missing messageId." end
-        local clean = url:gsub("%?.*$", "")
-        return sendRaw("PATCH", clean .. "/messages/" .. tostring(messageId), buildBody(title, description, fields, eOpts))
+        local base, query = url:match("^([^?]*)(.*)$") -- keeps ?thread_id=..., which Discord needs to find the message
+        return sendRaw("PATCH", base .. "/messages/" .. tostring(messageId) .. query, buildBody(title, description, fields, eOpts))
     end
 
     function api:setUrl(newUrl)

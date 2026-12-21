@@ -2,6 +2,60 @@
 
 All notable changes to **Cool GUI** are documented here.
 
+## v3.7 (Full Audit: Fixes, Speed & Polish)
+Scripts written for v3.6.1 keep working as they are: no function was renamed or removed.
+
+**Fixed**
+- `UI:setTheme()` now recolors all text. Titles, descriptions, headers, placeholders, header icons, and tab badges used to stay in the previous theme's colors. Custom text colors are still left alone.
+- Picking a new key for a keybind no longer triggers that key as well (rebinding **Toggle UI Key** used to hide the window). Clicking anywhere else cancels, and a `hold` keybind is released when you alt-tab away.
+- `autoSave` no longer loses a change made right before closing, and `UI:getFlag()` returns `false` for a toggle that is off (it returned `nil`).
+- `addPlayerDropdown` no longer picks the wrong player when someone leaves while the list is open, and tells the script when the chosen player is gone.
+- `step = 2.5` shows `2.5` instead of `3`, and `0.1` steps no longer give `0.30000000000000004`.
+- Dropdowns, color picker, dialogs, toasts, reopen pill, and mini HUD follow the UI Scale and stay on screen.
+- The `/` shortcut opens the search in games with a chat too, as long as the pointer is over the window. It always opened the chat instead.
+- Keys are shown the way they are printed on the player's own keyboard. On a Danish one, for example, the search hint reads `-`.
+- Clicking maximize quickly no longer leaves the window at an odd size. The window shrinks to fit a small screen and grows back.
+- On touch screens a second finger no longer makes the window or a slider jump.
+- The Theme, UI Scale, and Toggle Key rows follow `UI:setTheme` / `setScale` / `setToggleKey`, and Reset goes back to the script's own theme.
+- Running a second hub fully closes the first one, `UI:confirm` and `UI:prompt` can't stack, the `/` shortcut never types itself into the search box, and `debug = true` prints a real traceback.
+- Borders use each theme's own strength, and info banners no longer get a solid white border.
+- Controls that a script destroys are let go of: they leave the search results, their keybinds stop, and their memory is freed.
+- `addons/webhook.lua`: `:edit` keeps `?thread_id=...`, and after a rate limit both calls hold off until Discord allows the next message (at most a minute).
+
+**Faster** *(large test hub of about 4,000 instances; times from a live Roblox client, counts from the offline tests)*
+
+| | v3.6.1 | v3.7 |
+| --- | --- | --- |
+| Opening a 200-option dropdown | 13 ms | 1 ms |
+| Opening it again | 16 ms | 0.2 ms |
+| Repeating a search | 9 ms | 0.6 ms |
+| Input listeners that are always on | 136 | 2 |
+| New instances per search | 3,108 every time | 478 once, then 0 |
+| New instances to open a 200-option dropdown | 1,000 every time | 60 once, then 0 |
+| Slider callbacks while holding it still for 1 second | 61 | 1 |
+| Tweens per theme switch | 749 | 256 |
+
+**Look**
+- Soft drop shadow, crisper chevrons and close icon, quieter version badge, clearer selected tab, more air between sidebar categories, and hover + pressed states on every button.
+- Small muted text and accent buttons are now easy to read in every theme (at least 4.5:1 contrast).
+
+**Added**
+- Search results are ranked, and `↑` / `↓` / `Enter` work on them.
+- `toggleKey = false` for no hotkey, `CoolGUI.Version` / `UI.Version`, toasts with `duration = math.huge`, `category.setExpanded(v)`, and custom themes that can change any color.
+- `dropdown.setOptions` updates a list that is open, and empty lists say so.
+- For custom frames: `UI:addStroke(obj, "Border")` follows the theme, `UI:onThemeChange(fn, owner)` cleans up after itself, `UI:registerSearchItem` accepts the tab from `UI:addTab`, and `UI:tween` returns the tween.
+
+**Worth knowing when you update**
+- Slider callbacks run when the value changes, not on every frame of a drag.
+- Popups, toasts, the pill, and the HUD now sit in `UI.ScreenGui.PopupLayer`. This only matters if a script looks them up by hand.
+
+**Project**
+- CI now runs the library: `tests/run.sh` starts the example and uses every control, configs, themes, search, and the window outside Roblox. It would have caught the v3.6 crash. `tests/check_docs.sh` keeps versions and the API reference in step.
+- Every doc is on v3.7 again, and `docs/API.md` covers the options and helpers that were missing.
+
+## v3.6.1
+- Fixed v3.6 crashing on start: the search bar used `makePillButton` before it was defined.
+
 ## v3.6 (Header Search Bar & Universal Cross-Tab Search Results)
 - Moved the search bar into the empty top header bar (compact pill with vector magnifying-glass icon, `/` / `Ctrl+K` shortcut hint, and dynamic width) so dragging and double-clicking to maximize continue working effortlessly across the title, middle gap, and margins — plus **+42px more room** inside `ContentArea`.
 - Added universal cross-tab search results overlay (`SearchResults`): multi-word AND matching & ranking across every tab and group, clickable `Tab • Group` result rows that clear search, switch tabs, auto-expand collapsed groups, scroll right to the control, and flash a brief accent highlight pulse.
