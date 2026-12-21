@@ -1,4 +1,4 @@
--- Cool GUI Library (v3.6)
+-- Cool GUI Library (v3.6.1)
 -- Minimal, polished Dark Glass UI library for Roblox scripts.
 -- API & guide: https://github.com/Qryptic0/cool-gui
 --
@@ -140,7 +140,7 @@ function CoolGUI.new(opts)
         ConfigFolder   = opts.configFolder or opts.guiName or "CoolGUI",
         Title          = opts.title or "Cool GUI",
         Subtitle       = opts.subtitle or "Template",
-        Version        = opts.version or "v3.6",
+        Version        = opts.version or "v3.6.1",
         ConfigVersion  = opts.configVersion or 1,
         PerPlace       = (opts.perPlace == true),
         AutoSave       = (opts.autoSave == true),
@@ -1151,6 +1151,46 @@ function CoolGUI.new(opts)
     addCorner(ContentArea, RADIUS.lg); addStroke(ContentArea, THEME.BorderSoft, 1)
     bindSurface(ContentArea, "BackgroundColor3", "PanelBg")
 
+    -- Shared button builders (defined before header search empty-state button)
+    local function makePillButton(parent, size, pos, text, style, callback)
+        local kind = style or "default"
+        local function pal(k)
+            if k == "accent" then return THEME.Accent, THEME.TextPrimary, THEME.AccentBorder, 0
+            elseif k == "success" then return THEME.SuccessTintBg, THEME.SuccessText, THEME.SuccessTintBorder, 0
+            elseif k == "warning" then return THEME.WarningTintBg, THEME.WarningText, THEME.WarningTintBorder, 0
+            elseif k == "danger" then return THEME.DangerTintBg, THEME.DangerText, THEME.DangerTintBorder, 0 end
+            return THEME.PillBg, THEME.TextPrimary, THEME.BorderSoft, THEME.BorderSoftAlpha
+        end
+        local bg, tc, sc, stTr = pal(kind)
+        local b = make("TextButton", { Size = size, Position = pos, BackgroundColor3 = bg, Text = text, TextColor3 = tc, TextTruncate = Enum.TextTruncate.AtEnd, Font = Enum.Font.BuilderSansMedium, TextSize = 12, AutoButtonColor = false, ZIndex = 2 }, parent)
+        addCorner(b, 7)
+        local st = addStroke(b, sc, 1, stTr)
+        local function setStyle(nk)
+            kind = nk or "default"
+            local nbg, ntc, nsc, nst = pal(kind)
+            tween(b, { BackgroundColor3 = nbg, TextColor3 = ntc }, 0.12)
+            tween(st, { Color = nsc, Transparency = nst }, 0.12)
+        end
+        onThemeChange(function()
+            local nbg, ntc, nsc, nst = pal(kind)
+            tween(b, { BackgroundColor3 = nbg, TextColor3 = ntc }, 0.2)
+            tween(st, { Color = nsc, Transparency = nst }, 0.2)
+        end)
+        b.MouseEnter:Connect(function() tween(b, { BackgroundColor3 = (select(1, pal(kind))):Lerp(Color3.new(1, 1, 1), 0.08) }, 0.1) end)
+        b.MouseLeave:Connect(function() tween(b, { BackgroundColor3 = (select(1, pal(kind))) }, 0.1) end)
+        if callback then b.Activated:Connect(function() safeCall(text, callback) end) end
+        return b, st, setStyle
+    end
+
+    local function makeDropdownPill(parent, size, pos, text, callback)
+        local b = makePillButton(parent, size, pos, text, "default", callback)
+        b.TextXAlignment = Enum.TextXAlignment.Left
+        addPad(b, 0, 22, 0, 10)
+        makeChevron(b, UDim2.fromOffset(12, 10), UDim2.new(1, 4, 0, 5), 0, THEME.TextSecondary, 10).ZIndex = 3
+        makeChevron(b, UDim2.fromOffset(12, 10), UDim2.new(1, 4, 0, 13), 180, THEME.TextSecondary, 10).ZIndex = 3
+        return b
+    end
+
     -- Universal header search bar & cross-tab jump results overlay
     local searchTopPad, searchQuery, SearchBox, SearchBar = 0, "", nil, nil
     local SearchResultsPage, resultsSummaryLbl, resultsCard, resultsEmpty = nil, nil, nil, nil
@@ -1437,46 +1477,6 @@ function CoolGUI.new(opts)
         track(Header:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateHeaderLayout))
         track(VersionBadge:GetPropertyChangedSignal("AbsoluteSize"):Connect(updateHeaderLayout))
         task.defer(updateHeaderLayout)
-    end
-
-    -- Shared button builders
-    local function makePillButton(parent, size, pos, text, style, callback)
-        local kind = style or "default"
-        local function pal(k)
-            if k == "accent" then return THEME.Accent, THEME.TextPrimary, THEME.AccentBorder, 0
-            elseif k == "success" then return THEME.SuccessTintBg, THEME.SuccessText, THEME.SuccessTintBorder, 0
-            elseif k == "warning" then return THEME.WarningTintBg, THEME.WarningText, THEME.WarningTintBorder, 0
-            elseif k == "danger" then return THEME.DangerTintBg, THEME.DangerText, THEME.DangerTintBorder, 0 end
-            return THEME.PillBg, THEME.TextPrimary, THEME.BorderSoft, THEME.BorderSoftAlpha
-        end
-        local bg, tc, sc, stTr = pal(kind)
-        local b = make("TextButton", { Size = size, Position = pos, BackgroundColor3 = bg, Text = text, TextColor3 = tc, TextTruncate = Enum.TextTruncate.AtEnd, Font = Enum.Font.BuilderSansMedium, TextSize = 12, AutoButtonColor = false, ZIndex = 2 }, parent)
-        addCorner(b, 7)
-        local st = addStroke(b, sc, 1, stTr)
-        local function setStyle(nk)
-            kind = nk or "default"
-            local nbg, ntc, nsc, nst = pal(kind)
-            tween(b, { BackgroundColor3 = nbg, TextColor3 = ntc }, 0.12)
-            tween(st, { Color = nsc, Transparency = nst }, 0.12)
-        end
-        onThemeChange(function()
-            local nbg, ntc, nsc, nst = pal(kind)
-            tween(b, { BackgroundColor3 = nbg, TextColor3 = ntc }, 0.2)
-            tween(st, { Color = nsc, Transparency = nst }, 0.2)
-        end)
-        b.MouseEnter:Connect(function() tween(b, { BackgroundColor3 = (select(1, pal(kind))):Lerp(Color3.new(1, 1, 1), 0.08) }, 0.1) end)
-        b.MouseLeave:Connect(function() tween(b, { BackgroundColor3 = (select(1, pal(kind))) }, 0.1) end)
-        if callback then b.Activated:Connect(function() safeCall(text, callback) end) end
-        return b, st, setStyle
-    end
-
-    local function makeDropdownPill(parent, size, pos, text, callback)
-        local b = makePillButton(parent, size, pos, text, "default", callback)
-        b.TextXAlignment = Enum.TextXAlignment.Left
-        addPad(b, 0, 22, 0, 10)
-        makeChevron(b, UDim2.fromOffset(12, 10), UDim2.new(1, 4, 0, 5), 0, THEME.TextSecondary, 10).ZIndex = 3
-        makeChevron(b, UDim2.fromOffset(12, 10), UDim2.new(1, 4, 0, 13), 180, THEME.TextSecondary, 10).ZIndex = 3
-        return b
     end
 
     local function colorToHex(c)
