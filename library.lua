@@ -1,4 +1,4 @@
--- Cool GUI Library (v3.1)
+-- Cool GUI Library (v3.2)
 -- Minimal, polished Dark Glass UI library for Roblox scripts.
 -- API & guide: https://github.com/Qryptic0/cool-gui
 --
@@ -137,7 +137,7 @@ function CoolGUI.new(opts)
         ConfigFolder   = opts.configFolder or opts.guiName or "CoolGUI",
         Title          = opts.title or "Cool GUI",
         Subtitle       = opts.subtitle or "Template",
-        Version        = opts.version or "v3.1",
+        Version        = opts.version or "v3.2",
         ConfigVersion  = opts.configVersion or 1,
         PerPlace       = (opts.perPlace == true),
         AutoSave       = (opts.autoSave == true),
@@ -1367,10 +1367,25 @@ function CoolGUI.new(opts)
     -- Public Window API
     local UI = {
         ScreenGui = ScreenGui,
+        Root = Root,
         Theme = THEME,
         Capabilities = Capabilities,
         MountTarget = mountLabel,
     }
+
+    -- Low-level bridge helpers (lets advanced hubs reuse Cool GUI primitives cleanly)
+    function UI:openDropdown(anchorBtn, options, isSelectedFn, onSelect, minWidth, multiMode)
+        openDropdown(anchorBtn, options, isSelectedFn, onSelect, minWidth, multiMode)
+    end
+    function UI:closeDropdown() closeDropdown() end
+    function UI:bindSurface(obj, prop, token, alphaToken, dur) bindSurface(obj, prop, token, alphaToken, dur) end
+    function UI:onThemeChange(fn) onThemeChange(fn) end
+    function UI:tween(obj, props, dur) tween(obj, props, dur) end
+    function UI:addCorner(inst, r) return addCorner(inst, r) end
+    function UI:addStroke(inst, color, thickness, transparency) return addStroke(inst, color, thickness, transparency) end
+    function UI:addPad(inst, t, r, b, l) return addPad(inst, t, r, b, l) end
+    function UI:makePillButton(parent, size, pos, text, style, callback) return makePillButton(parent, size, pos, text, style, callback) end
+    function UI:makeDropdownPill(parent, size, pos, text, callback) return makeDropdownPill(parent, size, pos, text, callback) end
 
     local navOrder = 0
     local function nextNavOrder() navOrder += 1; return navOrder end
