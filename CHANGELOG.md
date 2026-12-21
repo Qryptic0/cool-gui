@@ -2,6 +2,11 @@
 
 All notable changes to **Cool GUI** are documented here.
 
+## v3.4 (Center-Anchored Fullscreen Scaling & Slider Overhaul)
+- Switched `Root.AnchorPoint` to `(0.5, 0.5)` and pinned maximized ("full screen") `Root.Position` to `UDim2.fromScale(0.5, 0.5)` so the UI stays mathematically dead-center at every scale (`75%–135%`), on viewport resize, and during open/maximize animations (with legacy top-left `_meta.json` migration via `anchor = "center"`).
+- Updated `placeWindowAt`, `resizeWindowAt` (keeping top-left pinned while dragging the bottom-right grip), `clampToViewport`, `toggleMaximize`, `UI:setScale`, and `UI:resetWindow` to cancel overlapping tweens and apply `UI:setScale` cleanly in sync.
+- Overhauled `addSlider` with a single `24px`-tall transparent hit area covering the full track + knob, `RenderStepped` mouse tracking via `GuiService:GetGuiInset()` (auto-releasing if mouse button is released outside the window), preview-only drag tinting, and commit-once `onRelease` firing only when the value actually changed.
+
 ## v3.3 (UI Scale & Fullscreen/Maximize Fix)
 - Fixed `UI Scale` slider jumping/oscillating while dragging by adding `sOpts.onRelease` and applying `UI:setScale` once on release / Enter / right-click reset (eliminates feedback loop and per-frame disk writes).
 - Fixed maximize ("full screen"), restore, resize, startup clamping, and `UI:resetWindow()` math when `uiScale ~= 1` so the window always stays accurately sized (~88% of viewport) and dead-center at any scale.
