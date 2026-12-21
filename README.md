@@ -24,7 +24,8 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/mai
 
 - Translucent dark glass shell with soft dual drop shadow, integer pixel snapping, and small-screen viewport clamping
 - **Smooth `RenderStepped` dragging** (mouse & touch) + **bottom-right resize grip**
-- **Saves window position, size, floating pill position & theme** across runs (`_meta.json`) + `UI:resetWindow()` to re-center
+- **Saves window position, size, scale, floating pill position & theme** across runs (`_meta.json`) + `UI:resetWindow()` to re-center
+- **Visual craft** — Per-theme border, divider, muted-text & semantic tint calibration, top-edge specular glass highlight, concentric corner/type tokens, subtle scrollbars, delayed fade-in tooltips, keyboard dropdown navigation (`↑`/`↓`/`Enter`/`Esc`), selected-item auto-scroll, toast dedup + optional action buttons, and viewport-resize re-clamping
 - **Floating draggable reopen pill** when hidden (great for touch/mobile or if you clear the toggle key)
 - Header window controls: **Minimize**, **Maximize** (button + double-click header), and **two-click Close**
 - **Rebindable hide/show key** (`RightShift` default; `Esc` / `Backspace` clears)
@@ -90,9 +91,10 @@ tab:addConfigGroup("Configs", true)
 
 -- Window, modal & config helpers
 UI:setTheme("void")
+UI:setScale(1.0) -- 0.75 to 1.35 (saved in _meta.json)
 UI:resetWindow()
 UI:confirm("Are you sure?", "This cannot be undone.", function() end, { confirmText = "Yes", style = "danger" })
-UI:notify("Title", "Message", "success", 3.5) -- info | success | warning | danger
+UI:notify("Title", "Message", "success", 3.5, { actionText = "Open", onAction = function() end }) -- info | success | warning | danger
 UI:setStatus("Running", "success")          -- default | success | warning | danger
 UI:setToggleKey(Enum.KeyCode.Insert)
 UI:toggle()

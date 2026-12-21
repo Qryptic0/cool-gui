@@ -7,7 +7,7 @@ local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qrypt
 local UI = CoolGUI.new({
     title          = "Cool GUI",
     subtitle       = "Template",
-    version        = "v2.3",
+    version        = "v2.4",
     glyph          = "C",
     theme          = "obsidian", -- obsidian | void | carbon | midnight | slate
     configFolder   = "CoolGUI",
@@ -87,6 +87,9 @@ interfaceGroup:addDropdown("Theme", "Switch dark shades across the entire GUI.",
     stats.set("theme", name)
     UI:setStatus("Theme: " .. name)
 end, "uiTheme")
+interfaceGroup:addSlider("UI Scale", "Resize the whole interface (right-click to reset).", 75, 130, math.floor(UI:getScale() * 100 + 0.5), function(pct)
+    UI:setScale(pct / 100)
+end, { step = 5, suffix = "%" })
 interfaceGroup:addKeybind("Toggle UI Key", "Click to rebind (Esc / Backspace clears).", UI:getToggleKey(), function(kc)
     UI:setToggleKey(kc)
     UI:notify("Keybind Updated", kc and ("Toggle key set to " .. kc.Name) or "Toggle key cleared (use floating pill to restore).", "info")
