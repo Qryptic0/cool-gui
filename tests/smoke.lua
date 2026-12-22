@@ -343,6 +343,20 @@ local nav = CoolGUI.new({ guiName = "Nav", tips = false }); local ca, cb = nav:a
 local function orderOf(text) return find(nav, "TextLabel", text).Parent.LayoutOrder end
 check("tabs sit under their own category", orderOf("A1") < orderOf("InA") and orderOf("InA") < orderOf("B1") and orderOf("B1") < orderOf("InB")); nav:destroy()
 
+-- A slider that can be typed past its ends
+do
+    tab:select()
+    local tg, got = tab:addGroup("Typing", true), nil
+    local wide = tg:addSlider("Wide", "", 50, 300, 125, function(v) got = v end, { step = 5, suffix = "%", flag = "wide", typeMin = 10, typeMax = 1000, typeStep = 0.5 })
+    local plainOne = tg:addSlider("Plain", "", 50, 300, 125, nil, { step = 5, suffix = "x" })
+    local function typed(label, text) advance(1); click(UI, label); click(UI, label); typeInto(focusedBox, text, "Return") end
+    typed("125%", "733.5"); check("typing goes past the slider", wide.get() == 733.5 and got == 733.5 and find(UI, "TextButton", "733.5%") ~= nil)
+    typed("733.5%", "99999"); check("but not past typeMax", wide.get() == 1000)
+    typed("1000%", "1%"); check("or typeMin", wide.get() == 10)
+    UI:setFlag("wide", 412); check("a saved value comes back", wide.get() == 412)
+    typed("125x", "733"); check("other sliders keep their range and steps", plainOne.get() == 300); plainOne.set(52); check("also from code", plainOne.get() == 50)
+end
+
 -- Mouse buttons as keys
 do
     local mk = UI.MouseKeys

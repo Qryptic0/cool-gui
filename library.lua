@@ -1,4 +1,4 @@
--- Cool GUI Library (v3.11)
+-- Cool GUI Library (v3.12)
 -- Minimal, polished Dark Glass UI library for Roblox scripts.
 -- API & guide: https://github.com/Qryptic0/cool-gui
 --
@@ -14,7 +14,7 @@
 --   Escape               Closes the top layer: dialog, color picker, dropdown, search (Roblox opens its menu too, unless you are typing)
 --   Close button         Two-click confirm (prevents accidental unload)
 
-local VERSION = "v3.11"
+local VERSION = "v3.12"
 
 local Players = game:GetService("Players")
 if not game:IsLoaded() then pcall(function() game.Loaded:Wait() end) end
@@ -3235,9 +3235,12 @@ function CoolGUI.new(opts)
                 sOpts = sOpts or {}
                 local suffix, flag = sOpts.suffix or "", sOpts.flag or sOpts.id
                 local onRelease = type(sOpts.onRelease) == "function" and sOpts.onRelease or nil
-                local snap, format = numberGrid(minVal, maxVal, sOpts.step)
+                local snap = numberGrid(minVal, maxVal, sOpts.step)
+                -- Typing (and code, and configs) can reach further and finer than dragging, if the script allows it
+                local lowest, highest = math.min(tonumber(sOpts.typeMin) or minVal, minVal), math.max(tonumber(sOpts.typeMax) or maxVal, maxVal)
+                local snapTyped, format = numberGrid(lowest, highest, sOpts.typeStep or sOpts.step)
                 local row = makeRow(title, desc, 196)
-                local initVal = math.clamp(defaultVal or minVal, minVal, maxVal)
+                local initVal = math.clamp(defaultVal or minVal, lowest, highest)
                 local value = initVal
                 local function fraction() return math.clamp((value - minVal) / math.max(1e-6, maxVal - minVal), 0, 1) end
 
@@ -3258,7 +3261,7 @@ function CoolGUI.new(opts)
 
                 local function apply(v, fire, commit)
                     if v ~= v then return end -- NaN typed into the box
-                    value = snap(v)
+                    value = snapTyped(v)
                     fill.Size, knob.Position, valLbl.Text = UDim2.fromScale(fraction(), 1), UDim2.fromScale(fraction(), 0.5), format(value) .. suffix
                     if fire and onChanged then safeCall(title, onChanged, value) end
                     if commit and onRelease then safeCall(title, onRelease, value) end

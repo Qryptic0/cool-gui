@@ -1,4 +1,4 @@
-# Cool GUI — API Reference (`v3.11`)
+# Cool GUI — API Reference (`v3.12`)
 
 Quick reference for `library.lua` and optional `addons/`. *(AI agents: read the shorter [`AI_CHEATSHEET.md`](AI_CHEATSHEET.md) instead to save tokens!)*
 
@@ -8,15 +8,15 @@ Quick reference for `library.lua` and optional `addons/`. *(AI agents: read the 
 -- Latest main (cache-busted)
 local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/main/library.lua?t=" .. os.time()))()
 
--- Pinned v3.11 release (never breaks when main updates)
-local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/refs/tags/v3.11/library.lua"))()
+-- Pinned v3.12 release (never breaks when main updates)
+local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/refs/tags/v3.12/library.lua"))()
 ```
 
 ---
 
 ## `CoolGUI` Module
 
-- `CoolGUI.Version` — Library version, e.g. `"v3.11"`.
+- `CoolGUI.Version` — Library version, e.g. `"v3.12"`.
 - `CoolGUI.Themes` — Table of the 5 dark theme presets.
 - `CoolGUI.ThemeNames` — `{ "obsidian", "void", "carbon", "midnight", "slate" }`, in the order the Settings dropdown shows them.
 - `CoolGUI.new(opts?) -> UI`
@@ -65,7 +65,7 @@ table.insert(CoolGUI.ThemeNames, "ocean") -- also list it in the Settings tab
 ## `UI` Methods & Properties
 
 ### Properties
-- `UI.Version` — Library version, e.g. `"v3.11"`
+- `UI.Version` — Library version, e.g. `"v3.12"`
 - `UI.ScreenGui` — Mounted `ScreenGui` instance
 - `UI.Root` — The window's outer `Frame`
 - `UI.Theme` — Live color table (see [Theme Colors](#theme-colors)); updated in place by `setTheme`
@@ -153,7 +153,7 @@ All flagged controls accept an optional `flag` string to auto-enroll in Save / L
 | `group:addButtonRow(title, desc?, buttons)` | `{ TextButton... }` — each spec: `{ text, style?, width?, callback?, onCreated? }` |
 | `group:addDropdown(title, desc?, options, defaultIdx?, onChanged?, flag?)` | `{ button, get(), set(idx), setOptions(list, idx?) }` *(8+ items auto-filter + `↑`/`↓`/`Enter`)* |
 | `group:addMultiDropdown(title, desc?, options, defaultSel?, onChanged?, flag?)` | `{ button, get() }` |
-| `group:addSlider(title, desc?, min, max, default, onChanged?, opts?)` | `{ get(), set(v) }` — `opts`: `{ step, suffix, flag, onRelease }` *(double-click to type, right-click to reset; `onRelease(v)` runs once when the drag ends)* |
+| `group:addSlider(title, desc?, min, max, default, onChanged?, opts?)` | `{ get(), set(v) }` — `opts`: `{ step, suffix, flag, onRelease, typeMin, typeMax, typeStep }` *(double-click to type, right-click to reset; `onRelease(v)` runs once when the drag ends; the `type...` options let typing, `set`, and configs go past the ends of the slider, or in finer steps)* |
 | `group:addNumberBox(title, desc?, min?, max?, default, onChanged?, opts?)` | `{ get(), set(v), box }` — `opts`: `{ step, flag }`; `min` / `max` can be `nil` |
 | `group:addColorPicker(title, desc?, defaultColor3, onChanged?, flag?)` | `{ button, get(), set(color3) }` *(saves `#RRGGBB`)* |
 | `group:addInput(title, desc?, placeholder?, defaultText?, onSubmit?, flag?)` | `{ box, get(), set(text) }` |

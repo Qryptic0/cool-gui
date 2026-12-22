@@ -2,6 +2,12 @@
 
 All notable changes to **Cool GUI** are documented here.
 
+## v3.12 (Typing Past the Slider)
+Scripts written for v3.11 keep working as they are.
+
+**Added**
+- `typeMin`, `typeMax`, and `typeStep` options for `addSlider`: double-clicking the number can then go further than the slider itself, or in finer steps. The value is saved like any other.
+
 ## v3.11 (Mouse Buttons as Keys)
 Scripts written for v3.10 keep working as they are, and get this without a change.
 
