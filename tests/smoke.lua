@@ -343,6 +343,31 @@ local nav = CoolGUI.new({ guiName = "Nav", tips = false }); local ca, cb = nav:a
 local function orderOf(text) return find(nav, "TextLabel", text).Parent.LayoutOrder end
 check("tabs sit under their own category", orderOf("A1") < orderOf("InA") and orderOf("InA") < orderOf("B1") and orderOf("B1") < orderOf("InB")); nav:destroy()
 
+-- Mouse buttons as keys
+do
+    local mk = UI.MouseKeys
+    local function side(code) sideHeld[code] = true; advance(0.1); sideHeld[code] = nil; advance(0.1) end
+    local function middle(gp)
+        local input = { UserInputType = Enum.UserInputType.MouseButton3, KeyCode = Enum.KeyCode.Unknown, Position = mouse }
+        UserInput.InputBegan:Fire(input, gp == true); UserInput.InputEnded:Fire(input, gp == true); advance(0.05)
+    end
+    tab:select()
+    local mg = tab:addGroup("Mouse", true)
+    local down, up, changed = 0, 0, nil
+    local zoom = mg:addToggle("Zoom", "", false)
+    local dash = mg:addKeybind("Dash", "", mk.Back, function(kc) changed = kc end, function() down += 1 end, "mouseDash", { mode = "hold", onRelease = function() up += 1 end })
+    side(5); check("the back button works as a hold key", down == 1 and up == 1 and find(UI, "TextButton", "Mouse 4") ~= nil)
+    sideHeld[5] = true; advance(1); check("holding it counts once", down == 2 and up == 1); sideHeld[5] = nil; advance(0.1)
+    rightClick(zoom.row); side(6); check("a toggle takes the forward button", zoom.getKey() == mk.Forward and not zoom.get() and find(UI, "TextButton", "Mouse 5") ~= nil)
+    side(6); check("which then switches it", zoom.get() and down == 2)
+    rightClick(zoom.row); middle(true); middle(); check("so does the middle button", zoom.getKey() == mk.Middle and not zoom.get())
+    middle(true); check("but not when a click lands on a button", not zoom.get())
+    zoom.setKey(nil); click(UI, "Mouse 4"); side(6); check("a keybind row takes them too", dash.get() == mk.Forward and changed.Name == "MouseForwardButton")
+    local saved = UI:getFlag("mouseDash"); dash.set(nil); UI:setFlag("mouseDash", saved); check("and saves them", saved == "MouseForwardButton" and dash.get() == mk.Forward)
+    UI:setToggleKey(mk.Back); side(5); local hidden = not UI.Root.Visible; side(5); check("the window can hide with one", hidden and UI.Root.Visible)
+    UI:setToggleKey(Enum.KeyCode.RightShift); dash.set(nil)
+end
+
 -- 10. A script error is reported, not thrown; closing leaves nothing behind
 tab:select(); g:addButton("Broken", "Desc", "Break", function() error("on purpose") end); click(UI, "Break")
 check("a broken callback is caught", #problems == 1 and string.find(problems[1], "on purpose", 1, true) ~= nil and table.remove(problems) ~= nil)

@@ -1,4 +1,4 @@
-# Cool GUI — API Reference (`v3.10`)
+# Cool GUI — API Reference (`v3.11`)
 
 Quick reference for `library.lua` and optional `addons/`. *(AI agents: read the shorter [`AI_CHEATSHEET.md`](AI_CHEATSHEET.md) instead to save tokens!)*
 
@@ -8,15 +8,15 @@ Quick reference for `library.lua` and optional `addons/`. *(AI agents: read the 
 -- Latest main (cache-busted)
 local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/main/library.lua?t=" .. os.time()))()
 
--- Pinned v3.10 release (never breaks when main updates)
-local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/refs/tags/v3.10/library.lua"))()
+-- Pinned v3.11 release (never breaks when main updates)
+local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/refs/tags/v3.11/library.lua"))()
 ```
 
 ---
 
 ## `CoolGUI` Module
 
-- `CoolGUI.Version` — Library version, e.g. `"v3.10"`.
+- `CoolGUI.Version` — Library version, e.g. `"v3.11"`.
 - `CoolGUI.Themes` — Table of the 5 dark theme presets.
 - `CoolGUI.ThemeNames` — `{ "obsidian", "void", "carbon", "midnight", "slate" }`, in the order the Settings dropdown shows them.
 - `CoolGUI.new(opts?) -> UI`
@@ -65,7 +65,7 @@ table.insert(CoolGUI.ThemeNames, "ocean") -- also list it in the Settings tab
 ## `UI` Methods & Properties
 
 ### Properties
-- `UI.Version` — Library version, e.g. `"v3.10"`
+- `UI.Version` — Library version, e.g. `"v3.11"`
 - `UI.ScreenGui` — Mounted `ScreenGui` instance
 - `UI.Root` — The window's outer `Frame`
 - `UI.Theme` — Live color table (see [Theme Colors](#theme-colors)); updated in place by `setTheme`
@@ -171,10 +171,22 @@ All flagged controls accept an optional `flag` string to auto-enroll in Save / L
 
 Both work without any code, and are remembered per user in `_meta.json`, not in config profiles.
 
-- **Toggle keys:** right-click a toggle and press a key. `Escape` or `Backspace` clears it. While the window is hidden, a short toast says what the key did. A key set with `opts.key` or `setKey` is not saved; the user's own choice wins at the next start.
+- **Toggle keys:** right-click a toggle and press a key, or the middle or a side mouse button. `Escape` or `Backspace` clears it. While the window is hidden, a short toast says what the key did. A key set with `opts.key` or `setKey` is not saved; the user's own choice wins at the next start.
 - **Favorites:** the star next to a title pins the row. The Favorites tab appears with the first pin. It shows the real row while it is open and gives it back afterwards, so `row.Parent` changes meanwhile.
 - `UI:setRowPinned(control, bool) -> boolean` — pins a row from code; `false` if it can't be pinned (labels, banners, stat grids, logs)
 - Rows are remembered by tab, group, and title, so renaming one forgets its key and pin.
+
+### Mouse Buttons as Keys
+
+Every place that takes a key also takes the middle button (`Mouse 3`), back (`Mouse 4`), and forward (`Mouse 5`). Users press the button when asked for a key. In code, use `UI.MouseKeys.Middle`, `UI.MouseKeys.Back`, and `UI.MouseKeys.Forward` like an `Enum.KeyCode`:
+
+```lua
+group:addToggle("Fly", "", false, setFly, "fly", { key = UI.MouseKeys.Back })
+```
+
+- The side buttons need an executor with `iskeydown`. Without it, forward never fires, and back only if Roblox reports it.
+- Callbacks get an `Enum.KeyCode`, except for forward: Roblox has no key code for it, so that one is a table with the same `Name` and `Value` fields. Compare keys with `==` or by `.Name`.
+- The left and right buttons can't be used, because they work the window and the game.
 
 ### Turning Rows Off or Hiding Them
 

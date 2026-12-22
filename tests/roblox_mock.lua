@@ -48,6 +48,7 @@ TweenInfo, NumberSequence, NumberSequenceKeypoint = { new = plain }, { new = pla
 ColorSequence, ColorSequenceKeypoint = { new = plain }, { new = plain }
 Enum = setmetatable({}, { __index = function(enums, group) -- Enum.Anything.Name, each one unique
     local items = setmetatable({}, { __index = function(t, name)
+        if name == "MouseForwardButton" then error(name .. " is not a valid member of KeyCode") end -- Roblox has no such key
         local char = group == "KeyCode" and (name == "Slash" and "/" or #name == 1 and string.lower(name)) or nil
         local item = { Name = name, Value = char and string.byte(char) or 0 } -- the keys you type with have their character's code
         rawset(t, name, item)
@@ -225,6 +226,8 @@ Instance.new("PlayerGui").Parent = Players.LocalPlayer
 -- Executor functions
 local files, copied, sharedEnv = {}, nil, {}
 getgenv = function() return sharedEnv end
+local sideHeld = {} -- the side mouse buttons, by their Windows key number
+sharedEnv.iskeydown = function(code) return sideHeld[code] == true end
 writefile = function(path, text) files[path] = text end
 readfile = function(path) return files[path] end
 isfile = function(path) return files[path] ~= nil end

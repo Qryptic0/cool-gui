@@ -2,6 +2,15 @@
 
 All notable changes to **Cool GUI** are documented here.
 
+## v3.11 (Mouse Buttons as Keys)
+Scripts written for v3.10 keep working as they are, and get this without a change.
+
+**Added**
+- **Mouse buttons as keys:** the middle button (`Mouse 3`) and the side buttons (`Mouse 4` is back, `Mouse 5` is forward) work wherever a key does: on toggles, keybind rows, hold keys, and the key that hides the window. They are saved like any other key.
+- `UI.MouseKeys` with `Middle`, `Back`, and `Forward`, for scripts that want to start with one of them.
+
+Roblox has no forward button, so the side buttons are read with the executor's `iskeydown`. Without that function, only the buttons Roblox reports itself can be used.
+
 ## v3.10 (Tab Icons, Key List, Home Page & Undo)
 Scripts written for v3.9 keep working as they are.
 

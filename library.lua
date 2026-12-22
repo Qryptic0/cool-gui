@@ -1,4 +1,4 @@
--- Cool GUI Library (v3.10)
+-- Cool GUI Library (v3.11)
 -- Minimal, polished Dark Glass UI library for Roblox scripts.
 -- API & guide: https://github.com/Qryptic0/cool-gui
 --
@@ -8,13 +8,13 @@
 --   Double-click header  Maximize / restore
 --   RightShift (default) Show / hide (rebindable via UI:setToggleKey)
 --   / or Ctrl+K          Search every tab (Up / Down / Enter to jump); / is the chat's key unless the pointer is over the window
---   Right-click a toggle Give it a key (Escape / Backspace clears it)
+--   Right-click a toggle Give it a key or a middle / side mouse button (Escape / Backspace clears it)
 --   Star next to a title Pin the row to the Favorites tab
 --   Floating pill        Appears when hidden (position saved)
 --   Escape               Closes the top layer: dialog, color picker, dropdown, search (Roblox opens its menu too, unless you are typing)
 --   Close button         Two-click confirm (prevents accidental unload)
 
-local VERSION = "v3.10"
+local VERSION = "v3.11"
 
 local Players = game:GetService("Players")
 if not game:IsLoaded() then pcall(function() game.Loaded:Wait() end) end
@@ -158,7 +158,22 @@ local KEY_LABELS = {
     RightControl = "RCtrl", LeftControl = "LCtrl",
     RightAlt = "RAlt", LeftAlt = "LAlt",
     Slash = "/",
+    MouseMiddleButton = "Mouse 3", MouseBackButton = "Mouse 4", MouseForwardButton = "Mouse 5",
 }
+local function keyFromName(name)
+    local ok, kc = pcall(function() return Enum.KeyCode[name] end)
+    return ok and kc or nil
+end
+-- Mouse buttons that work as keys. Roblox has no key code for "forward", so a table with the same fields stands in for what is missing.
+local MOUSE_KEYS = {}
+for short, name in pairs({ Middle = "MouseMiddleButton", Back = "MouseBackButton", Forward = "MouseForwardButton" }) do
+    MOUSE_KEYS[short] = keyFromName(name) or table.freeze({ Name = name, Value = 0 })
+end
+local function keyFromSave(name)
+    if type(name) ~= "string" or name == "" then return nil end
+    for _, key in pairs(MOUSE_KEYS) do if key.Name == name then return key end end
+    return keyFromName(name)
+end
 -- What is printed on the player's own keyboard: key codes are places on a US keyboard, and its "/" key is "-" on a Danish one
 local function keyName(kc)
     if not kc then return "None" end
@@ -2006,10 +2021,27 @@ function CoolGUI.new(opts)
 
     -- Unified keyboard dispatcher (strict priority order eliminates listener conflicts)
     local keybindListeners = {}
+    function hubTools.keyDown(key)
+        if cfg.ToggleKey and key == cfg.ToggleKey then
+            setVisible(not Root.Visible)
+            return
+        end
+        for _, entry in ipairs(table.clone(keybindListeners)) do -- a callback may add or remove keybinds
+            if entry.key == key and entry.callback and not (entry.row and entry.row.disabled) then
+                entry.heldKey = key
+                safeCall("keybind:" .. keyName(entry.key), entry.callback, entry.key)
+            end
+        end
+    end
+    function hubTools.mouseKeyDown(key, gp)
+        if capture then capture.finish(key) elseif not gp then hubTools.keyDown(key) end
+    end
     track(UserInputService.InputBegan:Connect(function(inp, gp)
         if isTornDown then return end
         local key = inp.KeyCode
         if inp.UserInputType ~= Enum.UserInputType.Keyboard then
+            if inp.UserInputType == Enum.UserInputType.MouseButton3 then hubTools.mouseKeyDown(MOUSE_KEYS.Middle, gp); return end
+            if key == MOUSE_KEYS.Back and not hubTools.sideButtons then hubTools.mouseKeyDown(key, gp); return end
             -- Clicking anywhere else calls off a pending keybind
             if capture and isPress(inp) then
                 if not hubTools.isOver(capture.button, Vector2.new(inp.Position.X, inp.Position.Y)) then capture.finish(false) end
@@ -2046,17 +2078,7 @@ function CoolGUI.new(opts)
             -- With several hubs open the key belongs to the one under the pointer, or else to the front one
             if (slash or ctrlK) and (hubTools.underPointer() or hubTools.top()) == hub then focusSearch(gp); return end
         end
-        if gp then return end
-        if cfg.ToggleKey and key == cfg.ToggleKey then
-            setVisible(not Root.Visible)
-            return
-        end
-        for _, entry in ipairs(table.clone(keybindListeners)) do -- a callback may add or remove keybinds
-            if entry.key == key and entry.callback and not (entry.row and entry.row.disabled) then
-                entry.heldKey = key
-                safeCall("keybind:" .. keyName(entry.key), entry.callback, entry.key)
-            end
-        end
+        if not gp then hubTools.keyDown(key) end
     end))
     local function releaseKeys(key) -- nil releases every key that is held
         for _, entry in ipairs(table.clone(keybindListeners)) do
@@ -2068,8 +2090,30 @@ function CoolGUI.new(opts)
         end
     end
     track(UserInputService.InputEnded:Connect(function(inp)
-        if inp.UserInputType == Enum.UserInputType.Keyboard then releaseKeys(inp.KeyCode) end
+        if inp.UserInputType == Enum.UserInputType.Keyboard then releaseKeys(inp.KeyCode)
+        elseif inp.UserInputType == Enum.UserInputType.MouseButton3 then releaseKeys(MOUSE_KEYS.Middle)
+        elseif inp.KeyCode == MOUSE_KEYS.Back and not hubTools.sideButtons then releaseKeys(MOUSE_KEYS.Back) end
     end))
+    -- Roblox doesn't report the forward button, so the side buttons are read from the executor (5 and 6 are their Windows key numbers)
+    do
+        local isDown = resolveFn(globalEnv, iskeydown, "iskeydown")
+        local ok, state = pcall(function() return isDown(5) end)
+        hubTools.sideButtons = ok and type(state) == "boolean"
+        if hubTools.sideButtons then
+            local held = {}
+            track(RunService.RenderStepped:Connect(function()
+                if isTornDown then return end
+                for code, key in pairs({ [5] = MOUSE_KEYS.Back, [6] = MOUSE_KEYS.Forward }) do
+                    local worked, on = pcall(isDown, code)
+                    on = worked and on == true
+                    if on ~= (held[code] == true) then
+                        held[code] = on
+                        if on then hubTools.mouseKeyDown(key, false) else releaseKeys(key) end
+                    end
+                end
+            end))
+        end
+    end
     track(UserInputService.WindowFocusReleased:Connect(function() releaseKeys() end)) -- alt-tabbing can't leave a hold stuck on
 
     -- Public Window API
@@ -2080,6 +2124,7 @@ function CoolGUI.new(opts)
         Theme = THEME,
         Capabilities = Capabilities,
         MountTarget = mountLabel,
+        MouseKeys = table.clone(MOUSE_KEYS),
     }
 
     -- Low-level bridge helpers (lets advanced hubs reuse Cool GUI primitives cleanly)
@@ -2234,10 +2279,7 @@ function CoolGUI.new(opts)
         row.obj.Destroying:Connect(forget)
         local saved = cfg.ToggleKeys and cfg.KeyOf[row.id] or nil
         local key = defaultKey
-        if saved then
-            local ok, kc = pcall(function() return Enum.KeyCode[saved] end)
-            key = ok and saved ~= "" and kc or nil
-        end
+        if saved then key = keyFromSave(saved) end
         if key then setKey(key) end
         return function() return entry.key end, setKey
     end
@@ -3333,11 +3375,7 @@ function CoolGUI.new(opts)
                     kind = "keybind", default = defaultKey and defaultKey.Name or "",
                     get = function() return entry.key and entry.key.Name or "" end,
                     apply = function(val)
-                        local kc = nil
-                        if type(val) == "string" and val ~= "" then
-                            local ok, res = pcall(function() return Enum.KeyCode[val] end)
-                            if ok then kc = res end
-                        end
+                        local kc = keyFromSave(val)
                         setKey(kc)
                         if onChanged then safeCall(title, onChanged, kc) end
                     end,

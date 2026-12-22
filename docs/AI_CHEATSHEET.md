@@ -1,8 +1,8 @@
-# Cool GUI v3.10 — AI Cheatsheet (Read This Only)
+# Cool GUI v3.11 — AI Cheatsheet (Read This Only)
 
 Load:
 ```lua
-local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/refs/tags/v3.10/library.lua"))()
+local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/refs/tags/v3.11/library.lua"))()
 local UI = CoolGUI.new({ title="Name", subtitle="Hub", version="v1.0", glyph="N", theme="obsidian", configFolder="GameName", perPlace=false, autoSave=false, toggleKey=Enum.KeyCode.RightShift }) -- toggleKey=false: no hotkey; configFolder (or guiName) must be unique per script: a hub with the same name gets replaced, others stay open
 ```
 Themes: `obsidian | void | carbon | midnight | slate`
@@ -19,7 +19,7 @@ tab:addConfigGroup("Configs", true) -- standalone Config v2 card
 ```
 
 Controls (optional last `flag` string enables Save/Load/Reset/AutoSave; `set` never runs the callback, `UI:setFlag` does):
-- `g:addToggle(title, desc, default, fn(on), flag, { key=KeyCode })` -> `{ get, set, setAndApply, getKey, setKey, row }` *(users can right-click any toggle to give it a key, so don't add a separate keybind row for toggles)*
+- `g:addToggle(title, desc, default, fn(on), flag, { key=KeyCode })` -> `{ get, set, setAndApply, getKey, setKey, row }` *(users can right-click any toggle to give it a key, so don't add a separate keybind row for toggles; the middle and side mouse buttons work as keys too, in code `UI.MouseKeys.Middle/Back/Forward`)*
 - `g:addButton(title, desc, text, fn(), style)` -> `btn, stroke, setStyle`
 - `g:addButtonRow(title, desc, { { text, style, width?, callback, onCreated? } })`
 - `g:addDropdown(title, desc, opts, idx, fn(opt,i), flag)` -> `{ get, set, setOptions, button }` *(8+ items auto-filter)*
@@ -46,7 +46,7 @@ UI helpers:
 - Custom frames: parent to `g.frame`; colors from `UI.Theme` (`GroupBg`, `PillBg`, `TextPrimary`, `TextSecondary`, `Accent`...); `UI:bindSurface(obj, prop, "GroupBg")` follows theme switches (text does by itself); `UI:makePillButton(parent, size, pos, text, style, fn)`; `tab:registerSearchItem({ title, desc, group, obj })`
 - Config: `UI:getFlag(f)`, `UI:getFlags()`, `UI:setFlag(f,v)`, `UI:registerFlag(f,get,set,def)`, `UI:saveConfig(n)`, `UI:loadConfig(n)`, `UI:exportConfig()`, `UI:importConfig(json)`, `UI:snapshotConfig()` *(returns an undo function)*, `UI:applyAutoLoad()` *(call last!)*
 
-Optional add-ons (separate `loadstring` URLs under `.../refs/tags/v3.10/addons/`):
+Optional add-ons (separate `loadstring` URLs under `.../refs/tags/v3.11/addons/`):
 - `webhook.lua`: `Webhook.new(url, { minInterval=5 }):send(title, desc, fields, { kind, waitForId })` / `:edit(msgId, ...)`
 - `serverhop.lua`: `ServerHop.hop({ maxPlayers=4, sort="smallest", autoExecUrl=url })` / `ServerHop.rejoin({ autoExecUrl=url })`
 - `anti_afk.lua`: `AntiAFK.enable(UI)`
