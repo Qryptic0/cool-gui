@@ -1,4 +1,4 @@
--- Cool GUI Library (v3.12)
+-- Cool GUI Library (v3.13)
 -- Minimal, polished Dark Glass UI library for Roblox scripts.
 -- API & guide: https://github.com/Qryptic0/cool-gui
 --
@@ -8,13 +8,13 @@
 --   Double-click header  Maximize / restore
 --   RightShift (default) Show / hide (rebindable via UI:setToggleKey)
 --   / or Ctrl+K          Search every tab (Up / Down / Enter to jump); / is the chat's key unless the pointer is over the window
---   Right-click a toggle Give it a key or a middle / side mouse button (Escape / Backspace clears it)
+--   Right-click a toggle Give it a key, a combo like Ctrl+F, or a middle / side mouse button (Escape / Backspace clears it)
 --   Star next to a title Pin the row to the Favorites tab
 --   Floating pill        Appears when hidden (position saved)
 --   Escape               Closes the top layer: dialog, color picker, dropdown, search (Roblox opens its menu too, unless you are typing)
 --   Close button         Two-click confirm (prevents accidental unload)
 
-local VERSION = "v3.12"
+local VERSION = "v3.13"
 
 local Players = game:GetService("Players")
 if not game:IsLoaded() then pcall(function() game.Loaded:Wait() end) end
@@ -169,14 +169,37 @@ local MOUSE_KEYS = {}
 for short, name in pairs({ Middle = "MouseMiddleButton", Back = "MouseBackButton", Forward = "MouseForwardButton" }) do
     MOUSE_KEYS[short] = keyFromName(name) or table.freeze({ Name = name, Value = 0 })
 end
+-- Combos such as Ctrl+F: one table per combo with the fields of a key code, so they compare like keys do. Left and right are the same.
+local MODIFIERS = { LeftControl = "Ctrl", RightControl = "Ctrl", LeftShift = "Shift", RightShift = "Shift", LeftAlt = "Alt", RightAlt = "Alt" }
+local MODIFIER_KEYS = { { "Ctrl", "LeftControl", "RightControl" }, { "Shift", "LeftShift", "RightShift" }, { "Alt", "LeftAlt", "RightAlt" } }
+local combos = {}
+local function comboOf(modifier, key)
+    local name = modifier .. "+" .. key.Name
+    combos[name] = combos[name] or table.freeze({ Name = name, Value = 0, Modifier = modifier, Key = key })
+    return combos[name]
+end
+local function isCombo(key) return type(key) == "table" and key.Modifier ~= nil end
+local function heldModifiers()
+    local out = {}
+    for _, m in ipairs(MODIFIER_KEYS) do
+        if UserInputService:IsKeyDown(Enum.KeyCode[m[2]]) or UserInputService:IsKeyDown(Enum.KeyCode[m[3]]) then table.insert(out, m[1]) end
+    end
+    return out
+end
 local function keyFromSave(name)
     if type(name) ~= "string" or name == "" then return nil end
+    local modifier, rest = string.match(name, "^(%a+)%+(%w+)$")
+    if modifier then
+        local key = (modifier == "Ctrl" or modifier == "Shift" or modifier == "Alt") and keyFromSave(rest)
+        return key and comboOf(modifier, key) or nil
+    end
     for _, key in pairs(MOUSE_KEYS) do if key.Name == name then return key end end
     return keyFromName(name)
 end
 -- What is printed on the player's own keyboard: key codes are places on a US keyboard, and its "/" key is "-" on a Danish one
 local function keyName(kc)
     if not kc then return "None" end
+    if isCombo(kc) then return kc.Modifier .. "+" .. keyName(kc.Key) end
     if kc.Value > 32 and kc.Value < 127 then -- letters, digits and punctuation
         local ok, char = pcall(UserInputService.GetStringForKeyCode, UserInputService, kc)
         if ok and type(char) == "string" and char ~= "" then return char end
@@ -1580,7 +1603,7 @@ function CoolGUI.new(opts)
     -- re-used, so typing never builds new instances for rows it already has.
     local tabs, tabOf, activeTab = {}, {}, nil -- tabOf: what UI:addTab() returned -> its entry in `tabs`
     local allSearchItems, searchCount, searchPruneAt = {}, 0, 256
-    -- Row frame, or the table a control returned -> its row { obj, div, group, hidden, disabled, isBlock, onDisable }
+    -- Row frame, or the table a control returned -> its row { obj, div, group, hidden, disabled, isBlock, onDisable, isOn, under, folds }
     local rowOf, rowTools = setmetatable({}, WEAK_KEYS), { made = 0, pruneAt = 256 }
     function rowTools.add(row)
         rowOf[row.obj] = row
@@ -1642,6 +1665,7 @@ function CoolGUI.new(opts)
         closePopups(); clearSearch()
         if item.tab then selectTab(item.tab) end
         if item.expand then safeCall("search", item.expand) end
+        if item.obj and rowOf[item.obj] then rowTools.reveal(rowOf[item.obj]) end
         local obj, page = item.obj, item.page
         if not (obj and page) then return end
         task.spawn(function()
@@ -1713,7 +1737,7 @@ function CoolGUI.new(opts)
         for tok in string.gmatch(q, "%S+") do table.insert(terms, tok) end
         for _, item in ipairs(allSearchItems) do
             local row = item.obj and rowOf[item.obj]
-            local ok = not (item.obj and item.obj.Parent == nil) and not (row and (row.hidden or not row.group.Visible)) -- skip removed and hidden controls
+            local ok = not (item.obj and item.obj.Parent == nil) and not (row and (rowTools.isGone(row) or not row.group.Visible)) -- skip removed and hidden controls
             local inTitle = true
             for _, tok in ipairs(terms) do
                 if not ok then break end
@@ -2022,6 +2046,12 @@ function CoolGUI.new(opts)
     -- Unified keyboard dispatcher (strict priority order eliminates listener conflicts)
     local keybindListeners = {}
     function hubTools.keyDown(key)
+        for _, modifier in ipairs(heldModifiers()) do -- Ctrl+F goes before F, but F still works with Ctrl held if nothing uses the combo
+            local combo = combos[modifier .. "+" .. key.Name]
+            local used = combo and combo == cfg.ToggleKey
+            for _, entry in ipairs(keybindListeners) do used = used or (combo ~= nil and entry.key == combo) end
+            if used then key = combo; break end
+        end
         if cfg.ToggleKey and key == cfg.ToggleKey then
             setVisible(not Root.Visible)
             return
@@ -2034,7 +2064,11 @@ function CoolGUI.new(opts)
         end
     end
     function hubTools.mouseKeyDown(key, gp)
-        if capture then capture.finish(key) elseif not gp then hubTools.keyDown(key) end
+        if capture then hubTools.captured(key) elseif not gp then hubTools.keyDown(key) end
+    end
+    function hubTools.captured(key) -- a key was pressed for the control that asked for one
+        local modifier = capture.combo and heldModifiers()[1]
+        capture.finish(modifier and comboOf(modifier, key) or key)
     end
     track(UserInputService.InputBegan:Connect(function(inp, gp)
         if isTornDown then return end
@@ -2051,7 +2085,10 @@ function CoolGUI.new(opts)
         end
         if capture then
             if key == Enum.KeyCode.Escape or key == Enum.KeyCode.Backspace then capture.finish(nil)
-            elseif key ~= Enum.KeyCode.Unknown and not gp then capture.finish(key) end
+            elseif capture.combo and MODIFIERS[key.Name] then -- the start of a combo, or the key itself if it is let go alone
+                capture.waiting = key
+                capture.show(MODIFIERS[key.Name] .. "+...")
+            elseif key ~= Enum.KeyCode.Unknown and not gp then hubTools.captured(key) end
             return
         end
         if key == Enum.KeyCode.Escape then
@@ -2083,14 +2120,18 @@ function CoolGUI.new(opts)
     local function releaseKeys(key) -- nil releases every key that is held
         for _, entry in ipairs(table.clone(keybindListeners)) do
             local held = entry.heldKey
-            if held and (key == nil or key == held) then
+            local letGo = key == nil or key == held
+            if held and not letGo and isCombo(held) then letGo = key == held.Key or MODIFIERS[key.Name] == held.Modifier end
+            if held and letGo then
                 entry.heldKey = nil
                 if entry.onRelease then safeCall("keybindRelease:" .. keyName(held), entry.onRelease, held) end
             end
         end
     end
     track(UserInputService.InputEnded:Connect(function(inp)
-        if inp.UserInputType == Enum.UserInputType.Keyboard then releaseKeys(inp.KeyCode)
+        if inp.UserInputType == Enum.UserInputType.Keyboard then
+            if capture and capture.waiting == inp.KeyCode then capture.finish(inp.KeyCode) end
+            releaseKeys(inp.KeyCode)
         elseif inp.UserInputType == Enum.UserInputType.MouseButton3 then releaseKeys(MOUSE_KEYS.Middle)
         elseif inp.KeyCode == MOUSE_KEYS.Back and not hubTools.sideButtons then releaseKeys(MOUSE_KEYS.Back) end
     end))
@@ -2114,7 +2155,10 @@ function CoolGUI.new(opts)
             end))
         end
     end
-    track(UserInputService.WindowFocusReleased:Connect(function() releaseKeys() end)) -- alt-tabbing can't leave a hold stuck on
+    track(UserInputService.WindowFocusReleased:Connect(function() -- alt-tabbing can't leave a hold stuck on, or count as picking Alt
+        if capture and capture.waiting then capture.waiting = nil; capture.show("Press key...") end
+        releaseKeys()
+    end))
 
     -- Public Window API
     local UI = {
@@ -2189,8 +2233,57 @@ function CoolGUI.new(opts)
         row.hidden = not on
         if not on then rowTools.letGo(row) end
         row.refresh()
+        rowTools.fold(row)
         return true
     end
+    -- Rows under a toggle: they show while it is on. `peek` shows them while it is off, for a search result that is one of them.
+    function rowTools.isGone(row) return row.hidden or (row.under ~= nil and rowTools.isGone(row.under)) end
+    function rowTools.isFolded(row)
+        local up = row.under
+        return up ~= nil and (up.hidden or not (up.peek or up.isOn()) or rowTools.isFolded(up))
+    end
+    function rowTools.fold(row) -- shows or hides everything under this row
+        if not row.folds then return end
+        local groups = {}
+        local function visit(up)
+            for _, child in ipairs(up.folds or {}) do
+                if child.obj.Parent == nil then continue end
+                if not child.borrowed and rowTools.isFolded(child) then rowTools.letGo(child) end
+                groups[child.refresh] = true
+                visit(child)
+            end
+        end
+        visit(row)
+        for refresh in pairs(groups) do refresh() end
+    end
+    function rowTools.reveal(row)
+        local up, top = row.under, nil
+        while up do
+            up.peek, top = true, up
+            up = up.under
+        end
+        if top then rowTools.fold(top) end
+    end
+    function UI:foldUnder(toggle, ...)
+        local row = rowTools.find(toggle)
+        if not (row and row.isOn) then warn("[CoolGUI] foldUnder needs a toggle first."); return false end
+        for _, control in ipairs({ ... }) do
+            local child, up = rowTools.find(control), row
+            while up and up ~= child do up = up.under end
+            if not child or up then warn("[CoolGUI] foldUnder: that control can't go under this toggle."); continue end
+            local old = child.under and table.find(child.under.folds, child)
+            if old then table.remove(child.under.folds, old) end
+            child.under, row.folds = row, row.folds or {}
+            table.insert(row.folds, child)
+            if not child.pad then
+                child.pad = (child.textCol or child.obj):FindFirstChildOfClass("UIPadding")
+                child.padLeft = child.pad and child.pad.PaddingLeft.Offset or 0
+            end
+        end
+        rowTools.fold(row)
+        return true
+    end
+    function UI:combo(modifier, key) return keyFromSave(tostring(modifier) .. "+" .. key.Name) end
     function UI:setRowEnabled(control, on) return rowTools.setEnabled(rowTools.find(control), on and true or false) end
     function UI:setRowVisible(control, on) return rowTools.setVisible(rowTools.find(control), on and true or false) end
     -- Gives the table a control returns the same functions
@@ -2206,7 +2299,7 @@ function CoolGUI.new(opts)
     end
     function rowTools.warnConflict(entry, kc, isToggleKey)
         if not kc then return end
-        local taken = (cfg.ToggleKey == kc and not isToggleKey) and "Toggle UI Key" or nil
+        local taken = (cfg.ToggleKey == kc and not isToggleKey) and "Toggle UI Key" or (cfg.Search and kc.Name == "Ctrl+K" and "Search") or nil
         for _, other in ipairs(keybindListeners) do
             if not taken and other ~= entry and other.key == kc then taken = tostring(other.label) end
         end
@@ -2219,7 +2312,7 @@ function CoolGUI.new(opts)
     function rowTools.addToggleKey(row, title, track, hit, defaultKey, flip, get)
         local entry = { label = title, row = row, get = get }
         rowTools.anyToggle = true
-        local badge, stroke, mine = nil, nil, {}
+        local badge, stroke, mine = nil, nil, { combo = true }
         local textSize = row.textCol.Size
         function entry.callback()
             local on = flip()
@@ -2232,7 +2325,7 @@ function CoolGUI.new(opts)
                 badge.Name, badge.TextSize, badge.ZIndex, mine.button = "KeyBadge", FONT.caption, 3, badge
             end
             badge.Visible = text ~= nil
-            local w = text and buttonWidth(text, 14, 26, 92) or 0
+            local w = text and buttonWidth(text, 14, 26, 110) or 0
             if text then badge.Text, badge.Size, badge.Position = text, UDim2.fromOffset(w, 22), UDim2.new(1, -(w + 64), 0.5, -11) end
             row.textCol.Size = UDim2.new(1, textSize.X.Offset - (text and w + 4 or 0), 0, textSize.Y.Offset)
         end
@@ -2259,12 +2352,13 @@ function CoolGUI.new(opts)
             changeKey(newKey)
             rowTools.warnConflict(entry, newKey)
         end
+        mine.show = paintBadge
         function mine.begin()
             if capture == mine then mine.finish(false); return end
             closePopups()
             if capture then capture.finish(false) end
             paintBadge("Press key...")
-            capture = mine
+            capture, mine.waiting = mine, nil
             tween(stroke, { Color = THEME.Accent, Transparency = 0 }, 0.12)
         end
         hit.InputBegan:Connect(function(inp)
@@ -2273,7 +2367,7 @@ function CoolGUI.new(opts)
         if cfg.ToggleKeys then
             attachTooltip(track, function()
                 if capture or row.disabled then return nil end
-                return entry.key and "Right-click to change its key." or "Right-click to give this a key."
+                return entry.key and "Right-click to change its key." or "Right-click to give this a key, or a combo like Ctrl+F."
             end)
         end
         row.obj.Destroying:Connect(forget)
@@ -2302,7 +2396,7 @@ function CoolGUI.new(opts)
             if cfg.ToggleKey then table.insert(items, { key = keyName(cfg.ToggleKey), label = "Show / hide window", state = "" }) end
             if #items == 0 then table.insert(items, { key = "--", label = "No keys set", state = "" }) end
             local keyW = 24
-            for _, it in ipairs(items) do keyW = math.max(keyW, buttonWidth(it.key, 12, 24, 80)) end
+            for _, it in ipairs(items) do keyW = math.max(keyW, buttonWidth(it.key, 12, 24, 100)) end
             for i, it in ipairs(items) do
                 local l = lines[i]
                 if not l then
@@ -2367,7 +2461,7 @@ function CoolGUI.new(opts)
             for _, card in ipairs(cards) do
                 local any = false
                 for _, item in ipairs(card.items) do
-                    local shown = not item.row.hidden and item.row.group.Visible
+                    local shown = not rowTools.isGone(item.row) and item.row.group.Visible
                     item.row.obj.Visible = shown
                     item.div.Visible = shown and any
                     any = any or shown
@@ -2998,7 +3092,12 @@ function CoolGUI.new(opts)
             local function refreshRows() -- a line goes above every row shown except the first
                 local anyAbove = false
                 for _, e in ipairs(rowEntries) do
-                    local shown = expanded and not e.hidden and not e.borrowed
+                    local shown = expanded and not e.hidden and not e.borrowed and not rowTools.isFolded(e)
+                    if e.pad then -- a bit to the right of the toggle it belongs to
+                        local steps, up = 0, not e.borrowed and e.under
+                        while up do steps += 1; up = up.under end
+                        e.pad.PaddingLeft = UDim.new(0, e.padLeft + steps * 12)
+                    end
                     if not e.borrowed then e.obj.Visible = shown end
                     if e.div then e.div.Visible = shown and anyAbove end
                     anyAbove = anyAbove or (shown and e.obj.Parent ~= nil)
@@ -3034,7 +3133,7 @@ function CoolGUI.new(opts)
                     div = makeDivider(group, itemCount)
                     div.Visible = false
                     for _, e in ipairs(rowEntries) do
-                        if expanded and not e.hidden then div.Visible = true; break end
+                        if expanded and not e.hidden and not rowTools.isFolded(e) then div.Visible = true; break end
                     end
                 end
                 itemCount += 1
@@ -3106,6 +3205,8 @@ function CoolGUI.new(opts)
                 local function setVisual(val)
                     state = (val == true)
                     rowTools.keysChanged()
+                    rowOf[row].peek = nil
+                    rowTools.fold(rowOf[row])
                     tween(trackBg, { BackgroundColor3 = state and THEME.ToggleOn or THEME.ToggleOff }, 0.15)
                     tween(knob, { Position = state and ON_POS or OFF_POS }, 0.15)
                 end
@@ -3120,6 +3221,7 @@ function CoolGUI.new(opts)
                     if flag then scheduleAutoSave() end
                     return state
                 end
+                rowOf[row].isOn = function() return state end
                 hit.Activated:Connect(flip)
                 local getKey, setKey = rowTools.addToggleKey(rowOf[row], title, trackBg, hit, tOpts and tOpts.key or nil, flip, function() return state end)
 
@@ -3357,7 +3459,9 @@ function CoolGUI.new(opts)
                     if onChanged then safeCall(title, onChanged, kc) end
                     if flag then scheduleAutoSave() end
                 end
-                local mine = { button = btn }
+                -- A row that only tells the script which key was picked gets plain keys, because scripts expect a real key code there
+                local mine = { button = btn, combo = onPressed ~= nil or entry.onRelease ~= nil or isToggleKey, show = function(text) btn.Text = text end }
+                if kOpts.combo ~= nil then mine.combo = kOpts.combo == true end
                 function mine.finish(newKey) -- false keeps the current key, nil clears it
                     capture = nil
                     btn.Text = keyName(entry.key)
@@ -3370,7 +3474,7 @@ function CoolGUI.new(opts)
                 btn.Activated:Connect(function()
                     if capture == mine then mine.finish(false); return end
                     if capture then capture.finish(false) end
-                    capture = mine
+                    capture, mine.waiting = mine, nil
                     btn.Text = "Press key..."
                     tween(stroke, { Color = THEME.Accent, Transparency = 0 }, 0.12)
                 end)

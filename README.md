@@ -1,4 +1,4 @@
-# Cool GUI (`v3.12`)
+# Cool GUI (`v3.13`)
 
 Minimal, flagship **Dark Glass** Roblox UI library & starter template extracted from [`spts-testing`](https://github.com/Qryptic0/spts-testing) and hardened for future scripts.
 
@@ -11,8 +11,8 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/mai
 ## Load in a New Script
 
 ```lua
--- Pinned v3.12 release (recommended for finished scripts)
-local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/refs/tags/v3.12/library.lua"))()
+-- Pinned v3.13 release (recommended for finished scripts)
+local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/refs/tags/v3.13/library.lua"))()
 
 -- Or always-latest main (cache-busted)
 local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/main/library.lua?t=" .. os.time()))()
@@ -31,7 +31,7 @@ local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qrypt
 | **[`docs/AI_CHEATSHEET.md`](docs/AI_CHEATSHEET.md)** | Ultra-compact one-page reference for AI prompts (**saves ~90% tokens!**) |
 | **[`docs/API.md`](docs/API.md)** | Full API & options reference |
 | **[`docs/PROMPT_GUIDE.md`](docs/PROMPT_GUIDE.md)** | Copy-paste prompt templates for starting/updating scripts |
-| **[`CHANGELOG.md`](CHANGELOG.md)** | Version history (`v1.0` → `v3.12`) |
+| **[`CHANGELOG.md`](CHANGELOG.md)** | Version history (`v1.0` → `v3.13`) |
 | **`tests/`** | Smoke test that runs the library & example outside Roblox, plus a docs check |
 | **`.github/workflows/check.yml`** | CI: compiles every `.lua` file, then runs everything in `tests/` |
 
@@ -40,7 +40,7 @@ local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qrypt
 - **5 calibrated dark/black themes** shifting the **entire GUI live**: `obsidian`, `void`, `carbon`, `midnight`, `slate` — or add your own
 - **Desktop & mobile craft** — smooth `RenderStepped` drag, bottom-right resize grip, global `UI:setScale`, a window that shrinks to fit small screens and grows back, floating reopen pill (position saved), touch-sized rows, top-edge glass specular highlight, delayed fade tooltips, and right-click reset
 - **Header search** — `Ctrl+K`, or `/` while pointing at the window (elsewhere `/` opens the chat), finds any control in any tab, best match first; `↑`/`↓`/`Enter` jumps to it, opens its group, and highlights it
-- **Power controls** — toggles, buttons, button rows, searchable dropdowns (`↑`/`↓`/`Enter`/`Esc`), multi-select, sliders, `- / +` number box, HSV+hex color picker, text inputs, conflict-checked keybinds (toggle or hold), live player dropdown, progress bars, stat grids, copy rows, callout banners, tab badges, toast notifications (dedup + action buttons), confirm & prompt dialogs, and optional mini HUD
+- **Power controls** — toggles, buttons, button rows, searchable dropdowns (`↑`/`↓`/`Enter`/`Esc`), multi-select, sliders, `- / +` number box, HSV+hex color picker, text inputs, conflict-checked keybinds (toggle or hold, also combos like `Ctrl+F` and mouse buttons), settings that fold out under their toggle, live player dropdown, progress bars, stat grids, copy rows, callout banners, tab badges, toast notifications (dedup + action buttons), confirm & prompt dialogs, and optional mini HUD
 - **Light on big hubs** — dropdowns and search re-use their rows instead of rebuilding them, drags only listen while you drag, and removed controls are let go of
 - **One-line Settings tab** — `tabMisc:addSettingsPreset()` builds Theme, UI Scale, Toggle Key, Window Actions, and Configs automatically
 - **Config Manager v2** — JSON profiles, schema versioning + migration hook, optional debounced `autoSave`, `perPlace` scoping, clipboard `Export / Import`, `UI:getFlag` / `UI:setFlag`, two-click `Del`, confirmed `Reset`, safe Auto-Load validation, and duplicate-flag warnings
@@ -50,7 +50,7 @@ local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qrypt
 
 Point AI agents at **[`docs/AI_CHEATSHEET.md`](docs/AI_CHEATSHEET.md)** (instead of `library.lua`) to cut token usage drastically. See **[`docs/PROMPT_GUIDE.md`](docs/PROMPT_GUIDE.md)** for full templates.
 
-> Use my **Cool GUI v3.12** library (`https://raw.githubusercontent.com/Qryptic0/cool-gui/refs/tags/v3.12/library.lua`). Read **only** `docs/AI_CHEATSHEET.md`, use a unique `configFolder`, organize under `Main / World / Misc`, use `tabMisc:addSettingsPreset()`, wrap loops in `UI:loop()`, and end with `UI:applyAutoLoad()`.
+> Use my **Cool GUI v3.13** library (`https://raw.githubusercontent.com/Qryptic0/cool-gui/refs/tags/v3.13/library.lua`). Read **only** `docs/AI_CHEATSHEET.md`, use a unique `configFolder`, organize under `Main / World / Misc`, use `tabMisc:addSettingsPreset()`, wrap loops in `UI:loop()`, and end with `UI:applyAutoLoad()`.
 
 ## Changing the Library
 

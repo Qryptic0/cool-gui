@@ -1,4 +1,4 @@
-# Cool GUI — API Reference (`v3.12`)
+# Cool GUI — API Reference (`v3.13`)
 
 Quick reference for `library.lua` and optional `addons/`. *(AI agents: read the shorter [`AI_CHEATSHEET.md`](AI_CHEATSHEET.md) instead to save tokens!)*
 
@@ -8,15 +8,15 @@ Quick reference for `library.lua` and optional `addons/`. *(AI agents: read the 
 -- Latest main (cache-busted)
 local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/main/library.lua?t=" .. os.time()))()
 
--- Pinned v3.12 release (never breaks when main updates)
-local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/refs/tags/v3.12/library.lua"))()
+-- Pinned v3.13 release (never breaks when main updates)
+local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/refs/tags/v3.13/library.lua"))()
 ```
 
 ---
 
 ## `CoolGUI` Module
 
-- `CoolGUI.Version` — Library version, e.g. `"v3.12"`.
+- `CoolGUI.Version` — Library version, e.g. `"v3.13"`.
 - `CoolGUI.Themes` — Table of the 5 dark theme presets.
 - `CoolGUI.ThemeNames` — `{ "obsidian", "void", "carbon", "midnight", "slate" }`, in the order the Settings dropdown shows them.
 - `CoolGUI.new(opts?) -> UI`
@@ -65,7 +65,7 @@ table.insert(CoolGUI.ThemeNames, "ocean") -- also list it in the Settings tab
 ## `UI` Methods & Properties
 
 ### Properties
-- `UI.Version` — Library version, e.g. `"v3.12"`
+- `UI.Version` — Library version, e.g. `"v3.13"`
 - `UI.ScreenGui` — Mounted `ScreenGui` instance
 - `UI.Root` — The window's outer `Frame`
 - `UI.Theme` — Live color table (see [Theme Colors](#theme-colors)); updated in place by `setTheme`
@@ -157,7 +157,7 @@ All flagged controls accept an optional `flag` string to auto-enroll in Save / L
 | `group:addNumberBox(title, desc?, min?, max?, default, onChanged?, opts?)` | `{ get(), set(v), box }` — `opts`: `{ step, flag }`; `min` / `max` can be `nil` |
 | `group:addColorPicker(title, desc?, defaultColor3, onChanged?, flag?)` | `{ button, get(), set(color3) }` *(saves `#RRGGBB`)* |
 | `group:addInput(title, desc?, placeholder?, defaultText?, onSubmit?, flag?)` | `{ box, get(), set(text) }` |
-| `group:addKeybind(title, desc?, defaultKeyCode?, onChanged?, onPressed?, flag?, opts?)` | `{ button, get(), set(kc) }` — `opts`: `{ mode = "hold", onRelease = fn, isToggleKey }` *(set `isToggleKey = true` on a row that changes `UI:setToggleKey`, so it doesn't warn about itself)* |
+| `group:addKeybind(title, desc?, defaultKeyCode?, onChanged?, onPressed?, flag?, opts?)` | `{ button, get(), set(kc) }` — `opts`: `{ mode = "hold", onRelease = fn, isToggleKey, combo }` *(set `isToggleKey = true` on a row that changes `UI:setToggleKey`, so it doesn't warn about itself)* |
 | `group:addPlayerDropdown(title, desc?, opts?, onChanged?, flag?)` | same as `addDropdown` — `opts`: `{ excludeSelf, includeNone, displayFormat }`, `displayFormat`: `"both"` \| `"name"` \| `"display"`; `onChanged(player?, option, idx)` also runs when the chosen player leaves |
 | `group:addProgressBar(title, desc?, defaultPct?, opts?)` | `{ set(pct, label?), get(), frame }` — `opts`: `{ normalized, color }` |
 | `group:addStatGrid(items, cols?)` | `{ frame, set(id, val, color?), setMany(map) }` — `cols`: `1`–`3` |
@@ -176,6 +176,18 @@ Both work without any code, and are remembered per user in `_meta.json`, not in 
 - `UI:setRowPinned(control, bool) -> boolean` — pins a row from code; `false` if it can't be pinned (labels, banners, stat grids, logs)
 - Rows are remembered by tab, group, and title, so renaming one forgets its key and pin.
 
+### Key Combos
+
+Hold `Ctrl`, `Shift`, or `Alt` and press another key when a control asks for one. Left and right count as the same key. In code:
+
+```lua
+group:addToggle("Fly", "", false, setFly, "fly", { key = UI:combo("Ctrl", Enum.KeyCode.F) }) -- "Ctrl", "Shift" or "Alt"
+```
+
+- `Ctrl+F` goes before `F` in the same hub. `F` still works while `Ctrl` is held if nothing uses the combo.
+- A hold key is let go when either of the two keys is.
+- Callbacks get a table with `Name` (`"Ctrl+F"`), `Modifier`, and `Key` instead of an `Enum.KeyCode`. That's why keybind rows without `onPressed` or `onRelease` take single keys only; `{ combo = true }` or `{ combo = false }` in their `opts` decides it yourself.
+
 ### Mouse Buttons as Keys
 
 Every place that takes a key also takes the middle button (`Mouse 3`), back (`Mouse 4`), and forward (`Mouse 5`). Users press the button when asked for a key. In code, use `UI.MouseKeys.Middle`, `UI.MouseKeys.Back`, and `UI.MouseKeys.Forward` like an `Enum.KeyCode`:
@@ -187,6 +199,19 @@ group:addToggle("Fly", "", false, setFly, "fly", { key = UI.MouseKeys.Back })
 - The side buttons need an executor with `iskeydown`. Without it, forward never fires, and back only if Roblox reports it.
 - Callbacks get an `Enum.KeyCode`, except for forward: Roblox has no key code for it, so that one is a table with the same `Name` and `Value` fields. Compare keys with `==` or by `.Name`.
 - The left and right buttons can't be used, because they work the window and the game.
+
+### Settings Under Their Toggle
+
+```lua
+local fly = g:addToggle("Fly", nil, false, setFly, "fly")
+local speed = g:addSlider("Fly Speed", nil, 10, 300, 60, setFlySpeed, { flag = "flySpeed" })
+UI:foldUnder(fly, speed) -- only shows while Fly is on
+```
+
+- `UI:foldUnder(toggle, control, ...) -> boolean`: takes anything an `add...` function returned. Add the rows right below the toggle, because they keep their place.
+- It works next to `setVisible`: a row you hid stays hidden. Hiding the toggle hides what is under it.
+- Search finds folded rows and opens them. A pinned row always shows in Favorites.
+- Leave rows out that someone has to set *before* switching the toggle on.
 
 ### Turning Rows Off or Hiding Them
 

@@ -1,8 +1,8 @@
-# Cool GUI v3.12 — AI Cheatsheet (Read This Only)
+# Cool GUI v3.13 — AI Cheatsheet (Read This Only)
 
 Load:
 ```lua
-local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/refs/tags/v3.12/library.lua"))()
+local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/refs/tags/v3.13/library.lua"))()
 local UI = CoolGUI.new({ title="Name", subtitle="Hub", version="v1.0", glyph="N", theme="obsidian", configFolder="GameName", perPlace=false, autoSave=false, toggleKey=Enum.KeyCode.RightShift }) -- toggleKey=false: no hotkey; configFolder (or guiName) must be unique per script: a hub with the same name gets replaced, others stay open
 ```
 Themes: `obsidian | void | carbon | midnight | slate`
@@ -19,7 +19,7 @@ tab:addConfigGroup("Configs", true) -- standalone Config v2 card
 ```
 
 Controls (optional last `flag` string enables Save/Load/Reset/AutoSave; `set` never runs the callback, `UI:setFlag` does):
-- `g:addToggle(title, desc, default, fn(on), flag, { key=KeyCode })` -> `{ get, set, setAndApply, getKey, setKey, row }` *(users can right-click any toggle to give it a key, so don't add a separate keybind row for toggles; the middle and side mouse buttons work as keys too, in code `UI.MouseKeys.Middle/Back/Forward`)*
+- `g:addToggle(title, desc, default, fn(on), flag, { key=KeyCode })` -> `{ get, set, setAndApply, getKey, setKey, row }` *(users can right-click any toggle to give it a key, so don't add a separate keybind row for toggles; the middle and side mouse buttons work as keys too, in code `UI.MouseKeys.Middle/Back/Forward`, and so do combos: `UI:combo("Ctrl", KeyCode)`)*
 - `g:addButton(title, desc, text, fn(), style)` -> `btn, stroke, setStyle`
 - `g:addButtonRow(title, desc, { { text, style, width?, callback, onCreated? } })`
 - `g:addDropdown(title, desc, opts, idx, fn(opt,i), flag)` -> `{ get, set, setOptions, button }` *(8+ items auto-filter)*
@@ -37,6 +37,7 @@ Controls (optional last `flag` string enables Save/Load/Reset/AutoSave; `set` ne
 - `g:addLog({ height=200 })` *(activity log; `addSettingsPreset` already adds one)*
 - `g:addRow(title, desc, width=144, height=30)` -> `{ content, row }` *(custom row: parent your own parts to `content`)*
 - Grey out / hide: `ctl.setEnabled(b)`, `ctl.setVisible(b)`, `ctl.isEnabled()` on every returned table; for buttons and labels `UI:setRowEnabled(btn, b)` / `UI:setRowVisible(btn, b)`; whole card `g:setVisible(b)`
+- Settings of a toggle: `UI:foldUnder(toggle, slider, dropdown, ...)` shows them only while it is on. Add them right below it; leave out what must be set before switching on
 
 UI helpers:
 - Lifecycle: `UI:loop(sec, fn(dt))` (auto-stops; return `false` to stop), `UI:track(conn)`, `UI:onUnload(fn)`, `UI:isAlive()`, `UI:safeCall(label, fn, ...)`, `UI.Capabilities`, `UI.MountTarget`
@@ -46,7 +47,7 @@ UI helpers:
 - Custom frames: parent to `g.frame`; colors from `UI.Theme` (`GroupBg`, `PillBg`, `TextPrimary`, `TextSecondary`, `Accent`...); `UI:bindSurface(obj, prop, "GroupBg")` follows theme switches (text does by itself); `UI:makePillButton(parent, size, pos, text, style, fn)`; `tab:registerSearchItem({ title, desc, group, obj })`
 - Config: `UI:getFlag(f)`, `UI:getFlags()`, `UI:setFlag(f,v)`, `UI:registerFlag(f,get,set,def)`, `UI:saveConfig(n)`, `UI:loadConfig(n)`, `UI:exportConfig()`, `UI:importConfig(json)`, `UI:snapshotConfig()` *(returns an undo function)*, `UI:applyAutoLoad()` *(call last!)*
 
-Optional add-ons (separate `loadstring` URLs under `.../refs/tags/v3.12/addons/`):
+Optional add-ons (separate `loadstring` URLs under `.../refs/tags/v3.13/addons/`):
 - `webhook.lua`: `Webhook.new(url, { minInterval=5 }):send(title, desc, fields, { kind, waitForId })` / `:edit(msgId, ...)`
 - `serverhop.lua`: `ServerHop.hop({ maxPlayers=4, sort="smallest", autoExecUrl=url })` / `ServerHop.rejoin({ autoExecUrl=url })`
 - `anti_afk.lua`: `AntiAFK.enable(UI)`

@@ -2,6 +2,17 @@
 
 All notable changes to **Cool GUI** are documented here.
 
+## v3.13 (Settings Under Their Toggle & Key Combos)
+Scripts written for v3.12 keep working as they are, and get key combos without a change.
+
+**Added**
+- **Settings under their toggle:** `UI:foldUnder(toggle, control, ...)` shows those rows only while the toggle is on, a bit to the right of it. A search result that is folded away opens by itself, and a pinned row always shows in Favorites. Toggles can be folded under toggles.
+- **Key combos:** `Ctrl`, `Shift`, or `Alt` with any key or mouse button, wherever a toggle or keybind row takes a key. Hold the first key and press the second. Pressing and letting go of `Ctrl` alone still picks `Ctrl`.
+- `Ctrl+F` goes before `F` in the same hub, so one press never does both. `F` still works while `Ctrl` is held if nothing uses the combo.
+- `UI:combo("Ctrl", Enum.KeyCode.F)` for scripts that want to start with one.
+
+A keybind row that only tells the script which key was picked (no `onPressed` or `onRelease`) still takes single keys only, because scripts expect a real key code there. `{ combo = true }` allows combos.
+
 ## v3.12 (Typing Past the Slider)
 Scripts written for v3.11 keep working as they are.
 

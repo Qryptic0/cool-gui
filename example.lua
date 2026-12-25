@@ -1,4 +1,4 @@
--- Cool GUI Example (v3.12) — ultra-compact starter using addSettingsPreset().
+-- Cool GUI Example (v3.13) — ultra-compact starter using addSettingsPreset().
 -- Copy this file as the base for any new Roblox script.
 
 local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/main/library.lua?t=" .. os.time()))()
@@ -13,7 +13,7 @@ local UI = CoolGUI.new({
     toggleKey    = Enum.KeyCode.RightShift, -- false = no hotkey
 })
 
-UI:addHomeTab({ news = { "Tab icons", "A key list over the game", "Undo after Reset" } }) -- also takes discord = "https://discord.gg/..."
+UI:addHomeTab({ news = { "Settings that fold out under their toggle", "Key combos like Ctrl+F" } }) -- also takes discord = "https://discord.gg/..."
 local tabMain = UI:addTab("General",  UI:addCategory("Main"), { icon = "sliders" })
 local tabMap  = UI:addTab("Map",      UI:addCategory("World"), { icon = "map" })
 local tabMisc = UI:addTab("Settings", UI:addCategory("Misc"), { icon = "gear" })
@@ -29,12 +29,13 @@ local stats = overview:addStatGrid({
 local progress = overview:addProgressBar("Sample Progress", "Updated by the slider below.", 50)
 
 local controls = tabMain:addGroup("Controls Example", true)
-controls:addToggle("Example Toggle", "Simple on/off switch.", false, function(on)
+local exampleToggle = controls:addToggle("Example Toggle", "Its setting shows below while it is on.", false, function(on)
     stats.set("state", on and "ON" or "OFF", on and UI.Theme.SuccessText or UI.Theme.TextPrimary)
     tabMain:setBadge(on and "ON" or "", "success")
     UI:setStatus("Toggle: " .. (on and "ON" or "OFF"), on and "success" or "default")
     UI:log("Example Toggle " .. (on and "on" or "off")) -- listed under Settings > Activity
 end, "exampleToggle")
+UI:foldUnder(exampleToggle, controls:addSlider("Its Setting", nil, 1, 10, 5, nil, { flag = "itsSetting" }))
 controls:addButton("Example Button", "Runs a callback and fires a toast.", "Run", function()
     UI:notify("Action Complete", "Button callback fired cleanly.", "success")
     UI:setStatus("Last action: Run", "success")

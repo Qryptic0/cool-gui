@@ -382,6 +382,61 @@ do
     UI:setToggleKey(Enum.KeyCode.RightShift); dash.set(nil)
 end
 
+-- Settings under their toggle
+do
+    tab:select()
+    local fg = tab:addGroup("Folding", true)
+    local fly = fg:addToggle("Fly", "", false, nil, "foldFly")
+    local flySpeed = fg:addSlider("Fly Speed", "", 1, 100, 50)
+    local boost = fg:addToggle("Boost", "", false)
+    local much = fg:addNumberBox("How Much", "", 0, 9, 1)
+    local note = fg:addLabel("Careful up there")
+    local last = fg:addToggle("Last Row", "")
+    local function row(text) return find(UI, "TextLabel", text) end
+    check("foldUnder takes toggles only", UI:foldUnder(note, fly) == false and string.find(table.remove(problems) or "", "needs a toggle", 1, true) ~= nil)
+    check("rows fold away", UI:foldUnder(fly, flySpeed, boost, note) and UI:foldUnder(boost, much) and not row("Fly Speed") and not row("Boost") and not row("How Much") and not row("Careful up there") and row("Last Row") ~= nil)
+    check("a toggle can't go under itself", UI:foldUnder(boost, fly) and string.find(table.remove(problems) or "", "can't go under", 1, true) ~= nil)
+    fly.setAndApply(true); check("and show with their toggle", row("Fly Speed") and row("Boost") and row("Careful up there") and not row("How Much"))
+    boost.set(true); check("also one step deeper", row("How Much") ~= nil)
+    local textCol = row("How Much").Parent; check("a bit to the right", textCol:FindFirstChildOfClass("UIPadding").PaddingLeft.Offset == 24 and row("Last Row").Parent:FindFirstChildOfClass("UIPadding").PaddingLeft.Offset == 0)
+    fly.set(false); check("everything goes with the first toggle", not row("Boost") and not row("How Much")); 
+    flySpeed.setVisible(false); UI:setFlag("foldFly", true); check("a hidden row stays hidden", not row("Fly Speed") and row("Boost")); flySpeed.setVisible(true); check("until it is shown", row("Fly Speed") ~= nil)
+    fly.setVisible(false); check("hiding the toggle hides them", not row("Boost")); fly.setVisible(true); UI:setFlag("foldFly", false)
+    boost.set(false); press("Slash"); typeInto(focusedBox or chat, "how much", "Return"); advance(1)
+    check("search opens a folded row", row("How Much") ~= nil and row("Boost") ~= nil and not fly.get())
+    fly.setAndApply(true); fly.setAndApply(false); check("switching folds it again", not row("Boost"))
+    UI:setRowPinned(flySpeed, true); click(UI, "Favorites"); check("a pinned row shows in Favorites", row("Fly Speed") ~= nil)
+    fly.setAndApply(true); fly.setAndApply(false); check("whatever its toggle says", row("Fly Speed") ~= nil)
+    UI:setRowPinned(flySpeed, false); tab:select(); check("and folds at home", not row("Fly Speed") and row("Fly") ~= nil)
+    fg:setExpanded(false); fly.setAndApply(true); check("a closed group stays closed", not row("Boost")); fg:setExpanded(true); check("and opens with them", row("Boost") ~= nil)
+    last.setAndApply(true)
+end
+
+-- Key combos
+do
+    tab:select()
+    local cg = tab:addGroup("Combos", true)
+    local function down(name) held[Enum.KeyCode[name]] = true; UserInput.InputBegan:Fire({ UserInputType = Enum.UserInputType.Keyboard, KeyCode = Enum.KeyCode[name], Position = mouse }, false); advance(0.05) end
+    local function up(name) held[Enum.KeyCode[name]] = nil; UserInput.InputEnded:Fire({ UserInputType = Enum.UserInputType.Keyboard, KeyCode = Enum.KeyCode[name], Position = mouse }, false); advance(0.05) end
+    local plain, combo = cg:addToggle("Plain", "", false, nil, nil, { key = Enum.KeyCode.G }), cg:addToggle("Combo", "", false)
+    down("LeftControl"); press("G"); up("LeftControl"); check("a plain key works with Ctrl held", plain.get()); plain.set(false)
+    rightClick(combo.row); down("RightControl"); check("Ctrl waits for a second key", combo.getKey() == nil and find(UI, "TextButton", "Ctrl+...") ~= nil)
+    press("G"); up("RightControl"); check("a combo is picked", combo.getKey() == UI:combo("Ctrl", Enum.KeyCode.G) and not combo.get() and not plain.get() and find(UI, "TextButton", "Ctrl+G") ~= nil)
+    down("LeftControl"); press("G"); up("LeftControl"); check("it goes before the plain key", combo.get() and not plain.get())
+    press("G"); check("which still works alone", plain.get() and combo.get())
+    rightClick(combo.row); down("LeftAlt"); up("LeftAlt"); check("one key alone is still a key", combo.getKey() == Enum.KeyCode.LeftAlt)
+    rightClick(combo.row); down("LeftAlt"); UserInput.WindowFocusReleased:Fire(); up("LeftAlt"); check("alt-tab picks nothing", combo.getKey() == Enum.KeyCode.LeftAlt and find(UI, "TextButton", "Press key...") ~= nil); press("Escape"); check("Escape clears it", combo.getKey() == nil)
+    local ons, offs = 0, 0
+    local hold = cg:addKeybind("Hold It", "", nil, nil, function() ons += 1 end, "comboHold", { mode = "hold", onRelease = function() offs += 1 end })
+    UI:setFlag("comboHold", "Shift+H"); check("a saved combo comes back", hold.get() == UI:combo("Shift", Enum.KeyCode.H) and UI:getFlag("comboHold") == "Shift+H")
+    down("LeftShift"); down("H"); local during = ons == 1 and offs == 0; up("LeftShift"); check("a hold ends with either key", during and offs == 1); up("H"); check("and only once", offs == 1)
+    UI:setFlag("comboHold", "Foo+F"); check("a broken save is no key", hold.get() == nil)
+    local picked; local only = cg:addKeybind("Which Key", "", Enum.KeyCode.Z, function(kc) picked = kc end); check("a row that only reports takes single keys", find(UI, "TextButton", "Z") ~= nil); click(UI, "Z")
+    down("LeftControl"); up("LeftControl"); check("as before", picked == Enum.KeyCode.LeftControl and only.get() == picked)
+    UI:setToggleKey(UI:combo("Alt", Enum.KeyCode.M)); down("LeftAlt"); press("M"); local hid = not UI.Root.Visible; press("M"); up("LeftAlt"); check("the window can hide with one", hid and UI.Root.Visible)
+    UI:setToggleKey(Enum.KeyCode.RightShift); plain.setKey(nil); hold.set(nil)
+end
+
 -- 10. A script error is reported, not thrown; closing leaves nothing behind
 tab:select(); g:addButton("Broken", "Desc", "Break", function() error("on purpose") end); click(UI, "Break")
 check("a broken callback is caught", #problems == 1 and string.find(problems[1], "on purpose", 1, true) ~= nil and table.remove(problems) ~= nil)
