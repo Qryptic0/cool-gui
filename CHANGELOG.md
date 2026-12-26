@@ -2,6 +2,28 @@
 
 All notable changes to **Cool GUI** are documented here.
 
+## v3.14 (Fixes)
+Scripts written for v3.13 keep working as they are.
+
+**Fixed**
+- **Loading a config** no longer stops halfway when a callback waits, or loops for as long as its toggle is on. The rest of the settings and the script used to wait for it forever.
+- The side mouse buttons no longer switch things while you use another program, such as "back" in a browser.
+- A toast that stays until it is clicked is no longer pushed away by newer ones.
+- A loop that keeps failing reports the same error every 30 seconds, not many times a second.
+- `addPlayerDropdown` with a flag: a saved player who is not in the server no longer turns into whoever has that place in the list.
+- Auto-save no longer replaces a profile name while you type it.
+- "Auto-Load on Run" saves the profile first when it was never saved, instead of only saying that it can't.
+- Loading a config no longer shows a "Keybind Updated" message or changes the status line.
+- A row that is removed while it waits for a key no longer takes the next key you press.
+- `UI:track` and `UI:onUnload` clean up at once when the hub was closed while the script was still starting.
+- `addons/serverhop.lua` always asks Roblox for a new server list. Before, every hop used the first list until Roblox was closed. It also skips servers it already tried, and the script it starts after a hop is the newest one.
+
+**Faster**
+- Connections that are over are forgotten, so a script that tracks something for every player or respawn no longer keeps growing.
+
+**Clearer**
+- New descriptions for the Configs and Window Actions rows.
+
 ## v3.13 (Settings Under Their Toggle & Key Combos)
 Scripts written for v3.12 keep working as they are, and get key combos without a change.
 

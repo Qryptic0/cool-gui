@@ -1,4 +1,4 @@
--- Cool GUI Library (v3.13)
+-- Cool GUI Library (v3.14)
 -- Minimal, polished Dark Glass UI library for Roblox scripts.
 -- API & guide: https://github.com/Qryptic0/cool-gui
 --
@@ -14,7 +14,7 @@
 --   Escape               Closes the top layer: dialog, color picker, dropdown, search (Roblox opens its menu too, unless you are typing)
 --   Close button         Two-click confirm (prevents accidental unload)
 
-local VERSION = "v3.13"
+local VERSION = "v3.14"
 
 local Players = game:GetService("Players")
 if not game:IsLoaded() then pcall(function() game.Loaded:Wait() end) end
@@ -524,13 +524,24 @@ function CoolGUI.new(opts)
     end
 
     -- Lifecycle & safe callback guards
-    local connections, unloadHooks = {}, {}
+    local connections, unloadHooks = { pruneAt = 256 }, {}
     local isTornDown, teardownAll = false, nil
-    local lastErrToast = {}
+    local lastErrToast, quietErrors = {}, { count = 0 }
     local notify -- forward-declared for safeCall
 
     local function track(conn)
-        if conn then table.insert(connections, conn) end
+        if not conn then return conn end
+        if isTornDown then pcall(function() conn:Disconnect() end); return conn end -- the script was still starting when its hub was closed
+        if #connections >= connections.pruneAt then -- scripts that track something per player or respawn: forget what is over
+            local live = {}
+            for _, c in ipairs(connections) do
+                local ok, on = pcall(function() return c.Connected end)
+                if not ok or on ~= false then table.insert(live, c) end
+            end
+            live.pruneAt = math.max(256, #live * 2)
+            connections = live
+        end
+        table.insert(connections, conn)
         return conn
     end
 
@@ -542,9 +553,13 @@ function CoolGUI.new(opts)
         local ok, res = xpcall(fn, describeError, ...)
         if not ok then
             local tag = tostring(label or "callback")
+            local now, id = os.clock(), tag .. "\0" .. tostring(res)
+            if now < (quietErrors[id] or -math.huge) then return ok, res end -- a loop that breaks would report the same thing many times a second
+            if quietErrors.count >= 100 then table.clear(quietErrors); quietErrors.count = 0 end
+            if not quietErrors[id] then quietErrors.count += 1 end
+            quietErrors[id] = now + (tag == "loop" and 30 or 2.5)
             warn("[CoolGUI] Error in '" .. tag .. "': " .. tostring(res))
             if cfg.NotifyErrors and notify and not isTornDown then
-                local now = os.clock()
                 if now - (lastErrToast[tag] or -math.huge) >= 2.5 then
                     lastErrToast[tag] = now
                     notify("Error: " .. tag, tostring(res):match("^[^\n]*"), "danger", 4)
@@ -1210,7 +1225,7 @@ function CoolGUI.new(opts)
     ToastStack:GetPropertyChangedSignal("AbsoluteSize"):Connect(hubTools.stackToasts)
     hubTools.stackToasts()
 
-    local toastSeq, activeToasts, recentToasts = 0, {}, {}
+    local toastSeq, activeToasts, recentToasts, stayingToasts = 0, {}, {}, {} -- stayingToasts: cards that wait for a click
     onThemeChange(function()
         for _, card in ipairs(activeToasts) do paint(card, { BackgroundColor3 = THEME.GroupBg }, 0.2) end
     end)
@@ -1233,7 +1248,13 @@ function CoolGUI.new(opts)
 
         toastSeq += 1
         local dur, accent = tonumber(duration) or 3.5, toastColor(kind)
-        while #activeToasts >= 4 do table.remove(activeToasts, 1):Destroy() end
+        while #activeToasts >= 4 do -- the oldest makes room, but one that waits for a click only if they all do
+            local out = 1
+            for i, c in ipairs(activeToasts) do if not stayingToasts[c] then out = i; break end end
+            local old = table.remove(activeToasts, out)
+            stayingToasts[old] = nil
+            old:Destroy()
+        end
 
         local fades = {} -- { instance, transparency property, value once shown }
         local function fadeIn(inst, prop, shown) inst[prop] = 1; table.insert(fades, { inst, prop, shown }); return inst end
@@ -1263,6 +1284,7 @@ function CoolGUI.new(opts)
         local function dismiss()
             if dismissed or isTornDown or not card.Parent then return end
             dismissed = true
+            stayingToasts[card] = nil
             for _, f in ipairs(fades) do tween(f[1], { [f[2]] = 1 }, 0.18) end
             task.delay(0.2, function()
                 local idx = table.find(activeToasts, card)
@@ -1289,7 +1311,7 @@ function CoolGUI.new(opts)
         card.Activated:Connect(dismiss)
         for _, f in ipairs(fades) do tween(f[1], { [f[2]] = f[3] }, 0.18) end
         bar.Visible = dur < math.huge -- math.huge: stays until it is clicked
-        if not bar.Visible then return end
+        if not bar.Visible then stayingToasts[card] = true; return end
         TweenService:Create(bar, TweenInfo.new(dur, Enum.EasingStyle.Linear, Enum.EasingDirection.Out), { Size = UDim2.fromOffset(0, 2) }):Play()
         task.delay(dur, dismiss)
     end
@@ -2141,10 +2163,16 @@ function CoolGUI.new(opts)
         local ok, state = pcall(function() return isDown(5) end)
         hubTools.sideButtons = ok and type(state) == "boolean"
         if hubTools.sideButtons then
-            local held = {}
+            local held, codes = {}, { [5] = MOUSE_KEYS.Back, [6] = MOUSE_KEYS.Forward }
+            -- The executor sees these buttons in every program, so "back" in a browser must not count while Roblox is in the background
+            local isActive = resolveFn(globalEnv, isrbxactive, "isrbxactive")
+            local okActive, active = pcall(function() return isActive() end)
+            local inFront = not (okActive and active == false)
+            track(UserInputService.WindowFocused:Connect(function() inFront = true end))
+            track(UserInputService.WindowFocusReleased:Connect(function() inFront = false; table.clear(held) end))
             track(RunService.RenderStepped:Connect(function()
-                if isTornDown then return end
-                for code, key in pairs({ [5] = MOUSE_KEYS.Back, [6] = MOUSE_KEYS.Forward }) do
+                if isTornDown or not inFront then return end
+                for code, key in pairs(codes) do
                     local worked, on = pcall(isDown, code)
                     on = worked and on == true
                     if on ~= (held[code] == true) then
@@ -2370,7 +2398,10 @@ function CoolGUI.new(opts)
                 return entry.key and "Right-click to change its key." or "Right-click to give this a key, or a combo like Ctrl+F."
             end)
         end
-        row.obj.Destroying:Connect(forget)
+        row.obj.Destroying:Connect(function()
+            if capture == mine then capture = nil end
+            forget()
+        end)
         local saved = cfg.ToggleKeys and cfg.KeyOf[row.id] or nil
         local key = defaultKey
         if saved then key = keyFromSave(saved) end
@@ -2609,7 +2640,9 @@ function CoolGUI.new(opts)
     function UI:track(conn) return track(conn) end
     function UI:safeCall(label, fn, ...) return safeCall(label, fn, ...) end
     function UI:onUnload(fn)
-        if type(fn) == "function" then table.insert(unloadHooks, fn) end
+        if type(fn) ~= "function" then return end
+        if isTornDown then task.spawn(safeCall, "onUnload", fn); return end -- closed while the script was still starting
+        table.insert(unloadHooks, fn)
     end
     function UI:loop(interval, fn)
         local step = math.max(0.03, tonumber(interval) or 0.1)
@@ -2726,10 +2759,13 @@ function CoolGUI.new(opts)
             local okM, migrated = safeCall("onMigrate", cfg.OnMigrate, data, ver)
             if okM and type(migrated) == "table" then data = migrated end
         end
+        rowTools.loading = true -- one message about the whole config is enough
         for _, flag in ipairs(flagOrder) do -- in the order the controls were added
             local entry, val = flags[flag], data[flag]
-            if val ~= nil and entry.apply then safeCall("config:" .. flag, entry.apply, val) end
+            -- In a thread of its own: a callback that waits, or loops for as long as its switch is on, must not hold up the rest
+            if val ~= nil and entry.apply then task.spawn(safeCall, "config:" .. flag, entry.apply, val) end
         end
+        rowTools.loading = false
         return true, "Imported config."
     end
     function UI:listConfigs()
@@ -2753,9 +2789,11 @@ function CoolGUI.new(opts)
         ensureDir(cfgDir)
         local okE, json = encodeConfig()
         if not okE then return false, json end
+        local known = prof == activeProfile and profileExists(prof)
         local okW, err = pcall(fsWrite, profilePath(prof), json)
         if not okW then return false, "Write failed: " .. tostring(err) end
-        activeProfile = prof; writeMeta(); notifyConfigListeners()
+        -- Saving again changes nothing about the list, and an auto-save must not replace a name someone is typing
+        if not known then activeProfile = prof; writeMeta(); notifyConfigListeners() end
         return true, prof
     end
     function UI:loadConfig(name)
@@ -2782,10 +2820,12 @@ function CoolGUI.new(opts)
         return true, prof
     end
     function UI:resetConfig()
+        rowTools.loading = true
         for _, flag in ipairs(flagOrder) do
             local entry = flags[flag]
-            if entry.apply then safeCall("reset:" .. flag, entry.apply, entry.default) end
+            if entry.apply then task.spawn(safeCall, "reset:" .. flag, entry.apply, entry.default) end
         end
+        rowTools.loading = false
     end
     function UI:setAutoLoad(enabled, profileName)
         local nextEnabled = (enabled == true)
@@ -3444,7 +3484,9 @@ function CoolGUI.new(opts)
                 local entry = { key = defaultKey, callback = onPressed, onRelease = (kOpts.mode == "hold" and kOpts.onRelease or nil), label = title }
                 if onPressed or entry.onRelease then table.insert(keybindListeners, entry); rowTools.keysChanged() end
                 local btn, stroke = makePillButton(makeRow(title, desc, w + 20), UDim2.fromOffset(w, 30), UDim2.new(1, -(w + 14), 0.5, -15), keyName(defaultKey), "default")
-                btn.Destroying:Connect(function() -- a removed row must not keep reacting to its key
+                local mine = nil
+                btn.Destroying:Connect(function() -- a removed row must not keep reacting to its key, or wait for one
+                    if mine and capture == mine then capture = nil end
                     local i = table.find(keybindListeners, entry)
                     if i then table.remove(keybindListeners, i) end
                     rowTools.keysChanged()
@@ -3460,7 +3502,7 @@ function CoolGUI.new(opts)
                     if flag then scheduleAutoSave() end
                 end
                 -- A row that only tells the script which key was picked gets plain keys, because scripts expect a real key code there
-                local mine = { button = btn, combo = onPressed ~= nil or entry.onRelease ~= nil or isToggleKey, show = function(text) btn.Text = text end }
+                mine = { button = btn, combo = onPressed ~= nil or entry.onRelease ~= nil or isToggleKey, show = function(text) btn.Text = text end }
                 if kOpts.combo ~= nil then mine.combo = kOpts.combo == true end
                 function mine.finish(newKey) -- false keeps the current key, nil clears it
                     capture = nil
@@ -3631,6 +3673,11 @@ function CoolGUI.new(opts)
                     if onChanged then safeCall(title, onChanged, opt and opt.player or nil, opt, idx) end
                 end
                 local drop_ = groupApi:addDropdown(title, desc, buildList(), 1, report, flag)
+                local saved = flag and flags[flag]
+                if saved then -- a saved player who isn't here must not turn into whoever has that place in the list now
+                    local applySaved = saved.apply
+                    saved.apply = function(val) applySaved(type(val) == "table" and tostring(val.label) or val) end
+                end
                 local function refresh(leaving)
                     if isTornDown then return end
                     local cur = drop_.get()
@@ -3741,11 +3788,11 @@ function CoolGUI.new(opts)
             local cfgGroup = pageApi:addGroup(headerTitle or "Configs", defaultExpanded)
             local list = UI:listConfigs()
             local nameInput = nil
-            local profileDrop = cfgGroup:addDropdown("Saved Profile", "Pick a saved profile from disk.", list, table.find(list, activeProfile) or 1, function(choice)
+            local profileDrop = cfgGroup:addDropdown("Saved Profile", "Pick one, then press Load.", list, table.find(list, activeProfile) or 1, function(choice)
                 if nameInput then nameInput.set(choice) end
             end)
-            nameInput = cfgGroup:addInput("Profile Name", "Name used when saving or loading.", "default", activeProfile, nil)
-            cfgGroup:addButtonRow("Actions", "Save, load, delete, or reset profile.", {
+            nameInput = cfgGroup:addInput("Profile Name", "The buttons below use this name.", "default", activeProfile, nil)
+            cfgGroup:addButtonRow("Actions", "Reset puts every setting back to its default.", {
                 { text = "Save", style = "success", width = 52, callback = function()
                     local ok, res = UI:saveConfig(nameInput.get())
                     notify(ok and "Config Saved" or "Save Failed", ok and ("Saved profile '" .. res .. "'.") or res, ok and "success" or "danger")
@@ -3772,7 +3819,7 @@ function CoolGUI.new(opts)
                     end, { confirmText = "Reset", style = "danger" })
                 end },
             })
-            cfgGroup:addButtonRow("Share", "Export or import config JSON.", {
+            cfgGroup:addButtonRow("Share", "Copies your settings as text, or loads settings from text.", {
                 { text = "Export", style = "default", width = 62, callback = function()
                     local ok, res = UI:exportConfig()
                     if ok then notify("Config Exported", fsClipboard and "JSON copied to clipboard." or "Exported (clipboard unavailable).", fsClipboard and "success" or "info")
@@ -3786,8 +3833,13 @@ function CoolGUI.new(opts)
                     end, { confirmText = "Import", style = "accent", message = "Applies saved settings from a JSON string." })
                 end },
             })
-            local autoToggle = cfgGroup:addToggle("Auto-Load on Run", "Loads the last active profile automatically on startup.", autoLoadEnabled, function(on)
-                local ok, err = UI:setAutoLoad(on, nameInput.get())
+            local autoToggle = cfgGroup:addToggle("Auto-Load on Run", "Loads this profile every time the script starts. Press Save after you change something.", autoLoadEnabled, function(on)
+                local name = nameInput.get()
+                if on and fsWrite and not profileExists(name) then -- nothing saved under this name yet, so start with what is set now
+                    local saved, res = UI:saveConfig(name)
+                    if saved then notify("Config Saved", "Saved profile '" .. res .. "'. It loads by itself from now on.", "success") end
+                end
+                local ok, err = UI:setAutoLoad(on, name)
                 if not ok then notify(err and "Auto-Load" or "Auto-Load Unavailable", err or "Executor cannot write files.", "warning") end
             end)
             cfgGroup:addLabel(fsWrite and ("Folder: " .. cfgDir .. "/  •  Del requires two clicks.") or "File saving unavailable in this environment.", THEME.TextMuted)
@@ -3806,7 +3858,7 @@ function CoolGUI.new(opts)
             -- The rows are built with the script's own defaults (what Reset and right-click go back to), then set to what is in use now
             local themeDrop = uiGroup:addDropdown("Theme", "Switch dark shades across the entire GUI.", THEME_NAMES, table.find(THEME_NAMES, defaultTheme) or 1, function(name)
                 UI:setTheme(name)
-                UI:setStatus("Theme: " .. name)
+                if not rowTools.loading then UI:setStatus("Theme: " .. name) end
                 if sOpts.onTheme then safeCall("onTheme", sOpts.onTheme, name) end
             end, "uiTheme")
             local scaleSlider = uiGroup:addSlider("UI Scale", "Applies on release (double-click to type, right-click to reset).", 75, 135, math.floor(defaultScale * 100 + 0.5), nil, {
@@ -3816,6 +3868,7 @@ function CoolGUI.new(opts)
             })
             local toggleKeybind = uiGroup:addKeybind("Toggle UI Key", "Click to rebind (Esc / Backspace clears).", UI:getToggleKey(), function(kc)
                 UI:setToggleKey(kc)
+                if rowTools.loading then return end
                 notify("Keybind Updated", kc and ("Toggle key set to " .. keyName(kc)) or "Toggle key cleared (use floating pill to restore).", "info")
             end, nil, "toggleKey", { isToggleKey = true })
             local keyListToggle = nil
@@ -3838,7 +3891,7 @@ function CoolGUI.new(opts)
                     { text = "Error", style = "danger",  callback = function() notify("Error", "Something failed.", "danger") end },
                 })
             end
-            uiGroup:addButtonRow("Window Actions", "Quick UI controls.", {
+            uiGroup:addButtonRow("Window Actions", "Center also resets the size. Unload closes the script.", {
                 { text = "Center", style = "default", callback = function() UI:resetWindow() end },
                 { text = "Hide",   style = "default", callback = function() UI:setVisible(false) end },
                 { text = "Unload", style = "danger",  callback = function() UI:destroy() end },

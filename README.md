@@ -1,4 +1,4 @@
-# Cool GUI (`v3.13`)
+# Cool GUI (`v3.14`)
 
 Minimal, flagship **Dark Glass** Roblox UI library & starter template extracted from [`spts-testing`](https://github.com/Qryptic0/spts-testing) and hardened for future scripts.
 
@@ -11,8 +11,8 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/mai
 ## Load in a New Script
 
 ```lua
--- Pinned v3.13 release (recommended for finished scripts)
-local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/refs/tags/v3.13/library.lua"))()
+-- Pinned v3.14 release (recommended for finished scripts)
+local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/refs/tags/v3.14/library.lua"))()
 
 -- Or always-latest main (cache-busted)
 local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/main/library.lua?t=" .. os.time()))()
@@ -31,7 +31,7 @@ local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qrypt
 | **[`docs/AI_CHEATSHEET.md`](docs/AI_CHEATSHEET.md)** | Ultra-compact one-page reference for AI prompts (**saves ~90% tokens!**) |
 | **[`docs/API.md`](docs/API.md)** | Full API & options reference |
 | **[`docs/PROMPT_GUIDE.md`](docs/PROMPT_GUIDE.md)** | Copy-paste prompt templates for starting/updating scripts |
-| **[`CHANGELOG.md`](CHANGELOG.md)** | Version history (`v1.0` → `v3.13`) |
+| **[`CHANGELOG.md`](CHANGELOG.md)** | Version history (`v1.0` → `v3.14`) |
 | **`tests/`** | Smoke test that runs the library & example outside Roblox, plus a docs check |
 | **`.github/workflows/check.yml`** | CI: compiles every `.lua` file, then runs everything in `tests/` |
 
@@ -50,7 +50,7 @@ local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qrypt
 
 Point AI agents at **[`docs/AI_CHEATSHEET.md`](docs/AI_CHEATSHEET.md)** (instead of `library.lua`) to cut token usage drastically. See **[`docs/PROMPT_GUIDE.md`](docs/PROMPT_GUIDE.md)** for full templates.
 
-> Use my **Cool GUI v3.13** library (`https://raw.githubusercontent.com/Qryptic0/cool-gui/refs/tags/v3.13/library.lua`). Read **only** `docs/AI_CHEATSHEET.md`, use a unique `configFolder`, organize under `Main / World / Misc`, use `tabMisc:addSettingsPreset()`, wrap loops in `UI:loop()`, and end with `UI:applyAutoLoad()`.
+> Use my **Cool GUI v3.14** library (`https://raw.githubusercontent.com/Qryptic0/cool-gui/refs/tags/v3.14/library.lua`). Read **only** `docs/AI_CHEATSHEET.md`, use a unique `configFolder`, organize under `Main / World / Misc`, use `tabMisc:addSettingsPreset()`, wrap loops in `UI:loop()`, and end with `UI:applyAutoLoad()`.
 
 ## Changing the Library
 

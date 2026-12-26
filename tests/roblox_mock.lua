@@ -103,7 +103,7 @@ end
 -- Instances. A misspelled property is an error here, just like in Roblox.
 local EVENTS, PROPS = {}, {}
 for name in string.gmatch([[Activated MouseEnter MouseLeave MouseButton1Down MouseButton1Up InputBegan InputEnded InputChanged
-    Focused FocusLost Destroying RenderStepped WindowFocusReleased PlayerAdded PlayerRemoving Idled Loaded]], "%S+") do EVENTS[name] = true end
+    Focused FocusLost Destroying RenderStepped WindowFocused WindowFocusReleased PlayerAdded PlayerRemoving Idled Loaded]], "%S+") do EVENTS[name] = true end
 for name in string.gmatch([[Name Parent ClassName Size Position AnchorPoint AutomaticSize BackgroundColor3 BackgroundTransparency
     BorderSizePixel Visible Active ZIndex LayoutOrder Rotation ClipsDescendants AbsoluteSize AbsolutePosition Text TextColor3 TextSize Font
     TextWrapped TextTruncate TextXAlignment TextYAlignment TextTransparency TextFits TextBounds AutoButtonColor PlaceholderText PlaceholderColor3

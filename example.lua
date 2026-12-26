@@ -1,4 +1,4 @@
--- Cool GUI Example (v3.13) — ultra-compact starter using addSettingsPreset().
+-- Cool GUI Example (v3.14) — ultra-compact starter using addSettingsPreset().
 -- Copy this file as the base for any new Roblox script.
 
 local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/main/library.lua?t=" .. os.time()))()

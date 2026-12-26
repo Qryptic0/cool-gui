@@ -437,6 +437,91 @@ do
     UI:setToggleKey(Enum.KeyCode.RightShift); plain.setKey(nil); hold.set(nil)
 end
 
+-- Fixed in v3.14
+do
+    tab:select()
+    local fx = CoolGUI.new({ guiName = "Fixes", configFolder = "Fixes", autoSave = true })
+    local page = fx:addTab("Page"); local fg = page:addGroup("Group", true)
+    local settings = fx:addTab("Setup"):addSettingsPreset({ toastPreview = true })
+    local function warns() local n = #problems; table.clear(problems); return n end
+    mouse = v2(0, 0); page:select()
+
+    -- Side buttons only count while Roblox is in front
+    local side = fg:addToggle("Side", "", false, nil, nil, { key = fx.MouseKeys.Back })
+    local function back() sideHeld[5] = true; advance(0.05); sideHeld[5] = nil; advance(0.05) end
+    UserInput.WindowFocused:Fire(); back(); local works = side.get(); side.set(false)
+    UserInput.WindowFocusReleased:Fire(); back(); local ignored = not side.get(); UserInput.WindowFocused:Fire()
+    check("a side button in another program does nothing", works and ignored); back(); check("and works again after coming back", side.get())
+
+    -- An error that keeps coming back is reported once
+    local runs = 0
+    fx:loop(0, function() runs += 1; error("again") end); advance(2); local many = warns()
+    check("a loop that keeps failing warns once", runs > 30 and many == 1)
+    advance(31); check("and again after a while", warns() >= 1); fx:loop(0, function() return false end)
+
+    -- Toasts that wait for a click
+    fx:notify("Update ready", "x", "info", math.huge, { actionText = "Reload" })
+    for i = 1, 6 do fx:notify("Toast " .. i, "x") end
+    check("newer toasts leave one that waits for a click", find(fx, "TextLabel", "Update ready") ~= nil and find(fx, "TextLabel", "Toast 6") ~= nil and find(fx, "TextLabel", "Toast 3") == nil)
+    for i = 1, 5 do fx:notify("Stay " .. i, "x", "info", math.huge) end
+    check("until only those are left", find(fx, "TextLabel", "Update ready") == nil and find(fx, "TextLabel", "Stay 1") == nil and find(fx, "TextLabel", "Stay 5") ~= nil)
+
+    -- A row that goes away while it waits for a key
+    local gone, stays = fg:addToggle("Gone", ""), fg:addToggle("Stays", "", false, nil, nil, { key = Enum.KeyCode.V })
+    rightClick(gone.row); gone.row:Destroy(); press("V"); check("a removed toggle does not eat the next key", stays.get()); stays.set(false)
+    local bind = fg:addKeybind("Bind", "", Enum.KeyCode.X); click(fx, "X"); bind.button.Parent:Destroy(); press("V")
+    check("nor does a removed keybind row", stays.get()); stays.setKey(nil)
+
+    -- Loading a config: quiet, not held up by a callback that waits, and the right player
+    local after, loops = nil, 0
+    fg:addToggle("Old Style", "", false, function(on) while on and fx:isAlive() and loops < 1000 do loops += 1; task.wait() end end, "oldStyle")
+    fg:addToggle("After", "", false, function(on) after = on end, "after")
+    local ann = addPlayer("Ann"); Players.PlayerAdded:Fire(ann)
+    local who = fg:addPlayerDropdown("Who", "", { includeNone = true }, nil, "who"); who.set(3); local chosen = who.button.Text
+    fx:setStatus("Busy"); fx:setFlag("after", true)
+    local saved = select(2, fx:exportConfig()); local data = game:GetService("HttpService"):JSONDecode(saved); data.oldStyle = true; fx:setFlag("after", false)
+    Players.PlayerRemoving:Fire(ann); ann:Destroy(); local ben = addPlayer("Ben"); Players.PlayerAdded:Fire(ben); advance(0.1)
+    fx:importConfig(game:GetService("HttpService"):JSONEncode(data))
+    check("a callback that loops does not stop the rest of a config", after == true and loops == 1); advance(0.2); check("and keeps running", loops > 5); loops = 1000
+    check("a config loads without extra messages", find(fx, "TextLabel", "Keybind Updated") == nil and find(fx, "TextLabel", "Busy") ~= nil)
+    check("a saved player who left is not someone else", string.find(chosen, "Ann", 1, true) ~= nil and string.find(who.button.Text, "Ben", 1, true) == nil); Players.PlayerRemoving:Fire(ben); ben:Destroy()
+
+    -- Saving
+    advance(2); click(fx, "Setup"); local nameBox; for _, d in ipairs(fx.ScreenGui:GetDescendants()) do if d.ClassName == "TextBox" and d.Text == "default" and isShown(d) then nameBox = d end end
+    nameBox:CaptureFocus(); nameBox.Text = "my ne"; fx:setFlag("after", false); fx:setFlag("after", true); advance(3)
+    check("auto-save leaves a name that is being typed", nameBox.Text == "my ne" and fx:setAutoLoad(true, "fresh") == false); nameBox.Text = "fresh"; nameBox:ReleaseFocus(true)
+    check("auto-load saves a new profile first", files["Fixes/fresh.json"] == nil)
+    for _, d in ipairs(fx.ScreenGui:GetDescendants()) do if d.ClassName == "TextLabel" and d.Text == "Auto-Load on Run" and isShown(d) then d.Parent.Parent:FindFirstChildOfClass("TextButton").Activated:Fire() end end
+    advance(0.2); check("when its switch goes on", files["Fixes/fresh.json"] ~= nil and fx:applyAutoLoad() == true)
+
+    -- Connections: forgets the ones that are over, and takes none after closing
+    local signal, live = newSignal("Test"), nil
+    live = fx:track(signal:Connect(function() end))
+    for _ = 1, 2000 do fx:track(signal:Connect(function() end)):Disconnect() end
+    fx:destroy(); check("closing still ends old connections", not live.Connected)
+    local late, ran = fx:track(signal:Connect(function() end)), false
+    fx:onUnload(function() ran = true end)
+    check("a closed hub takes no new connections, and cleans up at once", not late.Connected and ran and listeners.Test == 0)
+    warns(); tab:select()
+end
+
+-- The server hop add-on
+do
+    local asked, went, queued = {}, {}, {}
+    local list = { { id = "test-server", playing = 1, maxPlayers = 9 }, { id = "full", playing = 9, maxPlayers = 9 }, { id = "quiet", playing = 2, maxPlayers = 9 }, { id = "busy", playing = 7, maxPlayers = 9 } }
+    local oldGet = Methods.HttpGet
+    Methods.HttpGet = function(_, url, fresh) table.insert(asked, fresh == true); return game:GetService("HttpService"):JSONEncode({ data = list }) end
+    Methods.TeleportToPlaceInstance = function(_, _, id) table.insert(went, id) end
+    sharedEnv.queueonteleport = function(code) table.insert(queued, code) end
+    local function hop(opts) return loadServerHop().hop(opts) end
+    local ok, id = hop({ autoExecUrl = "https://example.com/hub.lua" })
+    check("a hop picks the emptiest other server from a new list", ok and id == "quiet" and went[1] == "quiet" and asked[1])
+    check("and starts a new copy of the script there", queued[1] == 'loadstring(game:HttpGet("https://example.com/hub.lua", true))()')
+    hop(); hop(); check("the next hop takes another one, until none are left", went[2] == "busy" and went[3] == "quiet")
+    check("nothing fits: it says so", select(1, hop({ maxPlayers = 1 })) == false)
+    Methods.HttpGet, Methods.TeleportToPlaceInstance, sharedEnv.queueonteleport = oldGet, nil, nil
+end
+
 -- 10. A script error is reported, not thrown; closing leaves nothing behind
 tab:select(); g:addButton("Broken", "Desc", "Break", function() error("on purpose") end); click(UI, "Break")
 check("a broken callback is caught", #problems == 1 and string.find(problems[1], "on purpose", 1, true) ~= nil and table.remove(problems) ~= nil)

@@ -1,4 +1,4 @@
-# Cool GUI — API Reference (`v3.13`)
+# Cool GUI — API Reference (`v3.14`)
 
 Quick reference for `library.lua` and optional `addons/`. *(AI agents: read the shorter [`AI_CHEATSHEET.md`](AI_CHEATSHEET.md) instead to save tokens!)*
 
@@ -8,15 +8,15 @@ Quick reference for `library.lua` and optional `addons/`. *(AI agents: read the 
 -- Latest main (cache-busted)
 local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/main/library.lua?t=" .. os.time()))()
 
--- Pinned v3.13 release (never breaks when main updates)
-local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/refs/tags/v3.13/library.lua"))()
+-- Pinned v3.14 release (never breaks when main updates)
+local CoolGUI = loadstring(game:HttpGet("https://raw.githubusercontent.com/Qryptic0/cool-gui/refs/tags/v3.14/library.lua"))()
 ```
 
 ---
 
 ## `CoolGUI` Module
 
-- `CoolGUI.Version` — Library version, e.g. `"v3.13"`.
+- `CoolGUI.Version` — Library version, e.g. `"v3.14"`.
 - `CoolGUI.Themes` — Table of the 5 dark theme presets.
 - `CoolGUI.ThemeNames` — `{ "obsidian", "void", "carbon", "midnight", "slate" }`, in the order the Settings dropdown shows them.
 - `CoolGUI.new(opts?) -> UI`
@@ -65,7 +65,7 @@ table.insert(CoolGUI.ThemeNames, "ocean") -- also list it in the Settings tab
 ## `UI` Methods & Properties
 
 ### Properties
-- `UI.Version` — Library version, e.g. `"v3.13"`
+- `UI.Version` — Library version, e.g. `"v3.14"`
 - `UI.ScreenGui` — Mounted `ScreenGui` instance
 - `UI.Root` — The window's outer `Frame`
 - `UI.Theme` — Live color table (see [Theme Colors](#theme-colors)); updated in place by `setTheme`
@@ -74,9 +74,9 @@ table.insert(CoolGUI.ThemeNames, "ocean") -- also list it in the Settings tab
 
 ### Lifecycle & Safety
 - `UI:isAlive() -> boolean`
-- `UI:track(connection) -> connection` — Auto-disconnects on unload
+- `UI:track(connection) -> connection` — Auto-disconnects on unload, or at once when the hub is already closed
 - `UI:loop(interval, fn) -> { stop(), running() }` — Safe `task.spawn` loop; stops on unload or if `fn(dt)` returns `false`
-- `UI:onUnload(fn)` — Runs cleanup callback on Close, re-execute, or `UI:destroy()`
+- `UI:onUnload(fn)` — Runs cleanup callback on Close, re-execute, or `UI:destroy()`; at once when the hub is already closed
 - `UI:safeCall(label, fn, ...) -> ok, res`
 
 ### Window, Modals & Feedback
@@ -87,7 +87,7 @@ table.insert(CoolGUI.ThemeNames, "ocean") -- also list it in the Settings tab
 - `UI:setStatus(text, tone?)` — `tone`: `"default"` \| `"success"` \| `"warning"` \| `"danger"`
 - `UI:setKeyList(bool)` / `UI:isKeyListShown() -> boolean` — A small box over the game with every key in use and whether its toggle is on. It can be dragged, stays when the window is hidden, and has a switch in the settings preset
 - `UI:resetWindow()` — Back to the starting size, centered, and resets the positions of the floating pill and the key list
-- `UI:notify(title, message?, kind?, duration?, opts?)` — `kind`: `"info"` \| `"success"` \| `"warning"` \| `"danger"`; `duration`: seconds, `3.5` by default, `math.huge` stays until clicked; `opts`: `{ actionText, onAction, log }`; every toast is also added to the activity log unless `log = false`
+- `UI:notify(title, message?, kind?, duration?, opts?)` — `kind`: `"info"` \| `"success"` \| `"warning"` \| `"danger"`; `duration`: seconds, `3.5` by default, `math.huge` stays until clicked, also when newer toasts need room; `opts`: `{ actionText, onAction, log }`; every toast is also added to the activity log unless `log = false`
 - `UI:log(text, kind?)` / `UI:clearLog()` — Adds a line to the activity log without a toast *(the last 100 are kept; repeats are counted)*
 - `UI:confirm(title, message, onConfirm, opts?)` — `opts`: `{ confirmText, cancelText, style }` *(one dialog at a time: a new one replaces the open one)*
 - `UI:prompt(title, placeholder, onSubmit, opts?)` — `opts`: `{ message, defaultText, confirmText, cancelText, style }`
@@ -105,7 +105,7 @@ table.insert(CoolGUI.ThemeNames, "ocean") -- also list it in the Settings tab
 - `UI:resetConfig()`
 - `UI:snapshotConfig() -> restore()` — Remembers every flagged setting; the function it returns puts them back *(the Load, Reset, and Import buttons use it for their Undo)*
 - `UI:exportConfig() -> ok, jsonOrErr` *(auto-copies if clipboard exists)*
-- `UI:importConfig(jsonStr) -> ok, msgOrErr`
+- `UI:importConfig(jsonStr) -> ok, msgOrErr` — Runs each callback in a thread of its own, so one that waits or loops doesn't hold up the rest
 - `UI:setAutoSave(enabled) -> boolean`
 - `UI:setAutoLoad(enabled, profileName?) -> ok, err?`
 - `UI:applyAutoLoad() -> ok, profileOrNil` *(call once at end of script)*
